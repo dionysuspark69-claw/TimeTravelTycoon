@@ -3,7 +3,7 @@ from PIL import Image, ImageFilter, ImageDraw
 import numpy as np, sys, os, json
 D=sys.argv[1] if len(sys.argv)>1 else 'web2'; os.makedirs(D,exist_ok=True)
 C=lambda h:np.array([int(h[i:i+2],16) for i in (1,3,5)],float)
-SKY={'dinosaur':(['#2f86b8','#8cc6d8','#f6e6bd'],(.80,.30,'#fff0c0',.5),'#ffffff',.75),'egypt':(['#2f7fc0','#8fc4dc','#fbe0ae'],(.36,.18,'#fff2c8',.75),'#fff6e4',.45),'rome':(['#3b87c4','#9fcbe0','#fbe3b8'],(.30,.2,'#fff2cc',.6),'#fffaf0',.7),'medieval':(['#3f8fd0','#a6d3ea','#f3ecc8'],(.72,.2,'#fff4d0',.5),'#ffffff',.8),'viking':(['#4a7fae','#a9c6da','#f6cdb8'],(.62,.36,'#ffe6cc',.6),'#fff4f0',.65),'cyberpunk':(['#0c0826','#3a1a6a','#c03a8c'],(.5,.55,'#ff5aa8',.35),'#8a4ac0',.4)}
+SKY={'dinosaur':(['#2f86b8','#8cc6d8','#f6e6bd'],(.80,.30,'#fff0c0',.5),'#ffffff',.75),'egypt':(['#2f7fc0','#8fc4dc','#fbe0ae'],(.36,.18,'#fff2c8',.75),'#fff6e4',.45),'rome':(['#3b87c4','#9fcbe0','#fbe3b8'],(.30,.2,'#fff2cc',.6),'#fffaf0',.7),'medieval':(['#3f8fd0','#a6d3ea','#f3ecc8'],(.72,.2,'#fff4d0',.5),'#ffffff',.8),'viking':(['#4a7fae','#a9c6da','#f6cdb8'],(.62,.36,'#ffe6cc',.6),'#fff4f0',.65),'renaissance':(['#3f86c4','#a4cfe6','#fbe6c0'],(.28,.2,'#fff2cc',.6),'#fffaf0',.8),'industrial':(['#5f6f8e','#c9a48c','#f6cf94'],(.66,.42,'#ffe0a8',.75),'#d9bfae',.7),'wildwest':(['#3f7fb8','#f0c08a','#ffb070'],(.24,.4,'#fff0c0',.8),'#fff0dc',.5),'cyberpunk':(['#0c0826','#3a1a6a','#c03a8c'],(.5,.55,'#ff5aa8',.35),'#8a4ac0',.4)}
 def noise(w,h,seed):
     r=np.random.default_rng(seed); o=np.zeros((h,w))
     for k,(a,b) in enumerate(((4,5),(8,11),(16,24),(32,50),(64,100))): o+=np.asarray(Image.fromarray((r.random((a,b))*255).astype('uint8')).resize((w,h),Image.BICUBIC),float)/255/1.8**k

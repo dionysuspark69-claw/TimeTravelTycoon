@@ -3,6 +3,9 @@ import egyptScene from "@/assets/eras/egypt.webp";
 import romeScene from "@/assets/eras/rome.webp";
 import medievalScene from "@/assets/eras/medieval.webp";
 import vikingScene from "@/assets/eras/viking.webp";
+import renaissanceScene from "@/assets/eras/renaissance.webp";
+import industrialScene from "@/assets/eras/industrial.webp";
+import wildwestScene from "@/assets/eras/wildwest.webp";
 import cyberpunkScene from "@/assets/eras/cyberpunk.webp";
 
 export interface EraArt {
@@ -45,6 +48,21 @@ export const ERA_ART: Record<string, EraArt> = {
     scene: vikingScene, people: ["vik0", "vik1", "vik2", "vik4"], alt: "A longship on a fjord under snowy mountains, beside a great hall",
     sky: "linear-gradient(#4a7fae, #f6cdb8 58%, #3f4150)", deep: "#1a1f2a", card: "#2b3343",
     crew: { seller: "med3", guard: "rome1", extras: ["cyber2", "dino1"] },
+  },
+  renaissance: {
+    scene: renaissanceScene, people: ["ren0", "ren1", "med2", "med1"], alt: "A domed cathedral and a painter's easel among Tuscan hills",
+    sky: "linear-gradient(#3f86c4, #fbe6c0 58%, #7a5040)", deep: "#2a1b1e", card: "#442d31",
+    crew: { seller: "rome3", guard: "med0", extras: ["egypt3", "cyber0"] },
+  },
+  industrial: {
+    scene: industrialScene, people: ["ind0", "ind1", "ind2", "med3"], alt: "A brick factory, a clock tower and a steam train in a smoky city",
+    sky: "linear-gradient(#5f6f8e, #f6cf94 58%, #403a44)", deep: "#1e1c24", card: "#35313d",
+    crew: { seller: "ren1", guard: "rome1", extras: ["dino2", "vik2"] },
+  },
+  wildwest: {
+    scene: wildwestScene, people: ["west0", "west1", "west2", "ind0"], alt: "A saloon, a stagecoach and a steam train below red canyon cliffs",
+    sky: "linear-gradient(#3f7fb8, #ffb070 58%, #84402c)", deep: "#2b1a16", card: "#472d25",
+    crew: { seller: "ind1", guard: "vik1", extras: ["egypt0", "cyber3"] },
   },
   cyberpunk: {
     scene: cyberpunkScene, people: ["cyber0", "cyber1", "cyber2", "cyber3"], alt: "A neon city at night with flying cars and food stalls",

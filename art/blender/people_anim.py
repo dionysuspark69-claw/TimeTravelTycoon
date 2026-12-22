@@ -3,7 +3,7 @@ Needs the rigged Meshy files (<name>-walk.glb, <name>-idle.glb) in meshy/."""
 import os,sys,time
 import numpy as np
 from scenes import *
-import scenes2
+import scenes2, scenes3
 import bmesh
 from mathutils import Quaternion
 N=12
@@ -15,9 +15,9 @@ def load(f,turn):
         if not o.parent: o.parent=e
     e.rotation_euler[2]=turn; arm=next(o for o in new if o.type=='ARMATURE'); return e,new,arm.animation_data.action.frame_range
 # Long clothes take shorter steps, and an arm that carries something hardly swings.
-LEGS=dict(egypt1=.5,egypt2=.75,egypt3=.5,dino3=.7,cyber3=.85,cyber0=.85,rome0=.75,rome2=.5,med1=.42,vik4=.5); HOLD=dict(dino1=.12,dino3=.12,egypt0=.12,egypt2=.35,egypt3=.3,cyber3=.3,rome3=.12,med1=.15,rome2=.2,vik4=.15)
+LEGS=dict(egypt1=.5,egypt2=.75,egypt3=.5,dino3=.7,cyber3=.85,cyber0=.85,rome0=.75,rome2=.5,med1=.42,vik4=.5,ren1=.42,west0=.85); HOLD=dict(dino1=.12,dino3=.12,egypt0=.12,egypt2=.35,egypt3=.3,cyber3=.3,rome3=.12,med1=.15,rome2=.2,vik4=.15)
 # Staffs: (height, x, y) along each one, and where its head starts.
-FREE=dict(med1=.15,rome2=.2,vik4=.15,egypt1=.15,egypt3=.15,cyber0=.2)
+FREE=dict(ren1=.15,ind2=.3,med1=.15,rome2=.2,vik4=.15,egypt1=.15,egypt3=.15,cyber0=.2)
 STAFF=dict(dino1=([(0,-.343,-.18),(1.75,-.343,-.18)],.034,1.38,-.27),dino3=([(0,-.257,-.2),(.4,-.265,-.205),(1.25,-.335,-.17)],.036,1.18,-.275),egypt0=([(0,-.15,.01),(.13,-.158,0),(.73,-.205,-.115),(1.23,-.257,-.2)],.026,1.14,-.215))
 def fix_staff(n,new):
     """Holds the staff to the hand alone, so it stays straight."""
@@ -43,13 +43,13 @@ def nudge(arm,bone,axis,deg):
     pb=arm.pose.bones[bone]; W=arm.matrix_world; M=W@pb.matrix; h=M.translation.copy()
     pb.matrix=W.inverted()@Matrix.Translation(h)@Matrix.Rotation(math.radians(deg),4,axis)@Matrix.Translation(-h)@M; bpy.context.view_layer.update()
 if __name__=='__main__':
-    era=sys.argv[1]; who=sys.argv[2] if len(sys.argv)>2 else '0123'; test=len(sys.argv)>3; os.makedirs('o3',exist_ok=True); getattr(scenes2,era)(); sc=bpy.context.scene
+    era=sys.argv[1]; who=sys.argv[2] if len(sys.argv)>2 else '0123'; test=len(sys.argv)>3; os.makedirs('o3',exist_ok=True); getattr(scenes3,era)(); sc=bpy.context.scene
     for o in list(bpy.data.objects):
         if o.type in('MESH','CURVE') or (o.type=='LIGHT' and o.data.type=='POINT'): bpy.data.objects.remove(o)
     if era=='cyberpunk': light('AREA',(0,-6,4),220,'#d8c8ff',4)
     light('AREA',(-2,-7,3),90,'#fff4e4',4); cam(t=(0,0,.93),width=1.3); sc.camera.data.sensor_fit="HORIZONTAL"; sc.render.use_persistent_data=True
     for i in who:
-        n=dict(dinosaur='dino',egypt='egypt',cyberpunk='cyber',medieval='med',viking='vik').get(era,era)+i; e,new,(a,b)=load(f'meshy/{n}-walk.glb',0)
+        n=dict(dinosaur='dino',egypt='egypt',cyberpunk='cyber',medieval='med',viking='vik',renaissance='ren',industrial='ind',wildwest='west').get(era,era)+i; e,new,(a,b)=load(f'meshy/{n}-walk.glb',0)
         arm=next(o for o in new if o.type=='ARMATURE'); arm.data.pose_position='REST'; bpy.context.view_layer.update(); keep=fix_staff(n,new); lo,hi=lowest(new); S=1.75/(hi-lo); arm.data.pose_position='POSE'
         steps=[]
         for j in range(N):

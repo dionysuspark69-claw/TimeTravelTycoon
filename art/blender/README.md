@@ -29,3 +29,6 @@ The people are rigged with Meshy (8 credits each), then posed and drawn in Blend
 
 Rome, Medieval and Viking are in `scenes2.py` (`v/bin/python scenes2.py rome hi`), with their Meshy prompts in
 `meshy/batch2.py` and `meshy/seer.py`. `post.py <folder> rome` adds the sky to one scene.
+
+Renaissance, Industrial Revolution and Wild West are in `scenes3.py`, with their Meshy prompts in `meshy/batch3.py`.
+They reuse the fountain, market cart, train and some people from other eras.
