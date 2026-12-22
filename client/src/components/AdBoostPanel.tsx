@@ -59,7 +59,7 @@ function DisplayAd({ slotId }: { slotId: string }) {
         data-ad-client={AD_CLIENT}
         data-ad-slot={slotId}
         data-ad-format="auto"
-        data-full-width-responsive="true"
+        data-full-width-responsive="false" // "true" makes it wider than the menu it sits in
       />
     </div>
   );

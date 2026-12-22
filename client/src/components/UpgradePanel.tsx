@@ -387,7 +387,7 @@ export function UpgradePanel() {
           </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="upgrades" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
+        <TabsContent value="upgrades" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overflow-x-hidden overscroll-contain pr-2 pb-4">
           <div className="lg:flex lg:items-center lg:justify-between lg:gap-4">
           {/* Compact Decision Header */}
           <Card className={`bg-[var(--era-card)] border-white/10 px-3 py-2 mb-1 ${living ? "phone:hidden" : ""}`}>
@@ -775,18 +775,18 @@ export function UpgradePanel() {
           </div>
         </TabsContent>
         
-        <TabsContent value="team" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
+        <TabsContent value="team" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overflow-x-hidden overscroll-contain pr-2 pb-4">
           <ManagersPanel />
         </TabsContent>
 
-        <TabsContent value="quests" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
+        <TabsContent value="quests" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overflow-x-hidden overscroll-contain pr-2 pb-4">
           <DailyRewardCard />
           <div className="border-t border-white/10 my-2 pt-2">
             <MissionsPanel />
           </div>
         </TabsContent>
 
-        <TabsContent value="awards" className="mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
+        <TabsContent value="awards" className="mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overflow-x-hidden overscroll-contain pr-2 pb-4">
           {/* Achievements and Artifacts are co-equal collectible tracks. */}
           <Tabs defaultValue="achievements" className="w-full">
             <TabsList className="grid w-full grid-cols-2 bg-gray-800/70 mb-2">
@@ -807,11 +807,11 @@ export function UpgradePanel() {
           </Tabs>
         </TabsContent>
         
-        <TabsContent value="destinations" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
+        <TabsContent value="destinations" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overflow-x-hidden overscroll-contain pr-2 pb-4">
           <DestinationsList />
         </TabsContent>
 
-        <TabsContent value="leaderboard" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
+        <TabsContent value="leaderboard" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overflow-x-hidden overscroll-contain pr-2 pb-4">
           <LeaderboardPanel />
         </TabsContent>
           </Tabs>

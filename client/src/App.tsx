@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, Component, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, useMemo, useSyncExternalStore, Component, type CSSProperties, type ReactNode } from "react";
 import "@fontsource/figtree/400.css";
 import "@fontsource/figtree/600.css";
 import "@fontsource/figtree/700.css";
@@ -72,6 +72,21 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   }
 }
 
+// Where messages pop up: on phones the bottom belongs to the tabs, so they appear under the coins.
+const UPRIGHT = "(max-width: 767px)", SIDEWAYS = "(max-height: 500px) and (orientation: landscape)";
+const below = { top: 108, left: 12, right: 12 };
+function useMessageSpot() {
+  const spot = useSyncExternalStore(
+    (changed) => {
+      const queries = [matchMedia(UPRIGHT), matchMedia(SIDEWAYS)];
+      queries.forEach((q) => q.addEventListener("change", changed));
+      return () => queries.forEach((q) => q.removeEventListener("change", changed));
+    },
+    () => (matchMedia(SIDEWAYS).matches ? "top-left" : matchMedia(UPRIGHT).matches ? "top-center" : "bottom-right"),
+  );
+  return spot === "bottom-right" ? {} : { position: spot, offset: below, mobileOffset: below } as const;
+}
+
 function App() {
   // Returning users have game state in localStorage — show game immediately, no network wait.
   // New users (no localStorage) see a brief loading screen until the server send their save.
@@ -85,6 +100,7 @@ function App() {
   const theme = ERA_ART[era] ?? DEFAULT_THEME;
 
   const living = useLivingScene();
+  const messageSpot = useMessageSpot();
 
   useGameSave(isActiveTab);
 
@@ -190,7 +206,7 @@ function App() {
         <ManagerPerkChoiceModal />
         <GameLoop />
         <SoundManager />
-        <Toaster />
+        <Toaster {...messageSpot} />
       </div>
     </ErrorBoundary>
   );

@@ -101,7 +101,8 @@ export function GameScene() {
         </WebGLErrorBoundary>
         <EraDisplay />
         <TemporalAnomaly />
-        <ArtifactOverlay />
+        {/* The Collection tab shows the same; the living scene stays clear. */}
+        {!living && <ArtifactOverlay />}
       </div>
     );
   }
