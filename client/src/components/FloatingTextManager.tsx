@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { FloatingText } from "./FloatingText";
+import { formatChronoValue } from "@/lib/utils";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 
 interface FloatingTextItem {
@@ -46,7 +47,7 @@ export function FloatingTextManager() {
     const randomY = centerY + (Math.random() - 0.5) * 50;
 
     const id = nextId++;
-    setFloatingTexts((prev) => [...prev, { id, text: `+${Math.floor(total)} ChronoCoins!`, x: randomX, y: randomY }]);
+    setFloatingTexts((prev) => [...prev, { id, text: `+${formatChronoValue(Math.floor(total))}`, color: "#ffe08a", x: randomX, y: randomY }]);
   }, [chronocoins]);
 
   const removeFloatingText = useCallback((id: number) => {

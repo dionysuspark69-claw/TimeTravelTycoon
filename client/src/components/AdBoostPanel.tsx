@@ -144,7 +144,7 @@ export function AdBoostPanel() {
           activeBoost
             ? "bg-gradient-to-r from-purple-900/40 to-pink-900/40 border-purple-500/70"
             : available
-            ? "bg-gray-900/50 border-cyan-500/30 hover:border-cyan-500/60"
+            ? "bg-[var(--era-card)] border-white/10 hover:border-cyan-500/60"
             : "bg-gray-900/30 border-gray-700/30"
         }`}
       >
@@ -182,13 +182,13 @@ export function AdBoostPanel() {
           {isCurrentlyWatching && (
             <div className="space-y-2">
               {/* Display ad shown while "watching" */}
-              <div className="bg-black/40 rounded-lg p-2 border border-cyan-500/20">
-                <div className="text-xs text-gray-500 text-center mb-1">Advertisement</div>
+              <div className="bg-black/40 rounded-lg p-2 border border-white/10">
+                <div className="text-xs text-gray-300 text-center mb-1">Advertisement</div>
                 <DisplayAd slotId="auto" />
               </div>
               <div className="bg-cyan-900/30 rounded p-2">
                 <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="text-cyan-300">Ad playing...</span>
+                  <span className="text-amber-100">Ad playing...</span>
                   <span className="text-white font-semibold">
                     {formatTime(
                       Math.max(0, 5000 - (Date.now() - (adWatchStartedAt || 0)))
@@ -238,13 +238,13 @@ export function AdBoostPanel() {
   return (
     <div className="space-y-3 mt-4">
       <div className="flex items-center gap-2 mb-3">
-        <Tv className="w-5 h-5 text-cyan-400" />
+        <Tv className="w-5 h-5 text-amber-200" />
         <h3 className="text-white font-semibold text-lg">Ad Boosts</h3>
       </div>
 
-      <div className="bg-cyan-900/20 border border-cyan-500/30 rounded-lg p-3 mb-3">
+      <div className="bg-cyan-900/20 border border-white/10 rounded-lg p-3 mb-3">
         <div className="flex items-start gap-2">
-          <Zap className="w-4 h-4 text-cyan-400 mt-0.5 flex-shrink-0" />
+          <Zap className="w-4 h-4 text-amber-200 mt-0.5 flex-shrink-0" />
           <p className="text-cyan-200 text-xs">
             Watch a short ad to get a temporary boost. Each boost type has a 5-minute cooldown.
           </p>
@@ -253,7 +253,7 @@ export function AdBoostPanel() {
 
       {/* Persistent display ad at top of panel */}
       <div className="bg-black/30 rounded-lg p-2 border border-white/5">
-        <div className="text-xs text-gray-600 text-center mb-1">Advertisement</div>
+        <div className="text-xs text-gray-400 text-center mb-1">Advertisement</div>
         <DisplayAd slotId="auto" />
       </div>
 
@@ -269,7 +269,7 @@ export function AdBoostPanel() {
           href="/about"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1 text-xs text-gray-500 hover:text-cyan-400 transition-colors"
+          className="flex items-center gap-1 text-xs text-gray-300 hover:text-amber-200 transition-colors"
         >
           <ExternalLink className="w-3 h-3" />
           About ChronoTransit

@@ -64,7 +64,7 @@ export function AchievementsPanel() {
               Claim All ({claimableCount})
             </Button>
           )}
-          <div className="text-cyan-400 text-sm">
+          <div className="text-amber-200 text-sm">
             {getUnlockedCount()}/{ACHIEVEMENTS.length}
           </div>
         </div>
@@ -81,7 +81,7 @@ export function AchievementsPanel() {
                 ? "bg-gradient-to-r from-yellow-900/40 to-orange-900/40 border-yellow-500/70 shadow-lg shadow-yellow-500/20"
                 : unlocked && claimed
                 ? "bg-gradient-to-r from-green-900/30 to-emerald-900/30 border-green-500/50"
-                : "bg-gray-900/50 border-gray-700/30"
+                : "bg-[var(--era-card)] border-gray-700/30"
             }`}
           >
             <div className="flex items-center gap-3">
@@ -93,7 +93,7 @@ export function AchievementsPanel() {
                   ) : unlocked ? (
                     <Gift className="w-4 h-4 text-yellow-400 animate-pulse" />
                   ) : (
-                    <Lock className="w-4 h-4 text-gray-500" />
+                    <Lock className="w-4 h-4 text-gray-300" />
                   )}
                   <span
                     className={`font-semibold ${
@@ -103,11 +103,11 @@ export function AchievementsPanel() {
                     {achievement.name}
                   </span>
                 </div>
-                <div className={unlocked ? "text-gray-300 text-sm" : "text-gray-500 text-sm"}>
+                <div className={unlocked ? "text-gray-300 text-sm" : "text-gray-300 text-sm"}>
                   {achievement.description}
                 </div>
                 <div className="flex items-center justify-between mt-2">
-                  <div className={`${unlocked && !claimed ? "text-yellow-400" : "text-gray-500"} text-xs`}>
+                  <div className={`${unlocked && !claimed ? "text-yellow-400" : "text-gray-300"} text-xs`}>
                     Reward: +{achievement.reward} coins
                   </div>
                   {unlocked && !claimed && (

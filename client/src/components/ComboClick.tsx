@@ -86,17 +86,17 @@ export function ComboClick() {
       >
         {/* Onboarding hint */}
         {!hintDismissed && (
-          <div className="absolute top-2 md:top-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/85 border border-cyan-400/60 rounded-full px-3 py-1 shadow-lg pointer-events-auto whitespace-nowrap">
+          <div className="absolute top-2 md:top-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/80 rounded-full px-3 py-1 shadow-lg pointer-events-auto whitespace-nowrap">
             <span className="text-sm">👆</span>
-            <span className="text-cyan-300 text-xs font-semibold hidden md:inline">Click the scene to fill the Chrono Meter and earn bonus coins!</span>
-            <span className="text-cyan-300 text-xs font-semibold md:hidden">Tap to fill meter &amp; earn coins!</span>
+            <span className="text-white text-sm font-semibold hidden md:inline">Click the scene to fill the Chrono Meter and earn bonus coins!</span>
+            <span className="text-white text-sm font-semibold md:hidden">Tap to fill meter &amp; earn coins!</span>
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 localStorage.setItem("chronotransit_click_hint_dismissed", "1");
                 setHintDismissed(true);
               }}
-              className="text-gray-500 hover:text-white text-xs ml-1 pointer-events-auto"
+              className="text-white text-sm ml-1 p-1 pointer-events-auto"
             >✕</button>
           </div>
         )}
@@ -123,8 +123,8 @@ export function ComboClick() {
       {/* Chrono Meter bar -- outside click zone, always visible, pointer-events-none */}
       <div className="absolute bottom-2 md:bottom-8 left-3 right-3 z-20">
         <div className="flex items-center gap-2 mb-1">
-          <span className={`text-xs font-bold ${colors.label}`}>⚡ CHRONO METER</span>
-          <span className={`text-xs font-bold ml-auto ${colors.label}`}>{bar}%</span>
+          <span className={`text-xs font-bold [text-shadow:0_1px_3px_#000] ${colors.label}`}>⚡ CHRONO METER</span>
+          <span className={`text-xs font-bold ml-auto [text-shadow:0_1px_3px_#000] ${colors.label}`}>{bar}%</span>
 
         </div>
         <div className={`w-full h-4 bg-gray-900 rounded-full border ${colors.border} overflow-hidden shadow-lg ${colors.glow}`}>
@@ -141,8 +141,8 @@ export function ComboClick() {
           </div>
         </div>
         <div className="flex justify-between mt-0.5">
-          <span className="text-gray-600 text-xs">passive boost: {bar > 60 ? "+50%" : bar > 30 ? "+20%" : "none"}</span>
-          <span className="text-gray-600 text-xs">tap to recharge</span>
+          <span className="text-gray-100 text-xs [text-shadow:0_1px_3px_#000]">passive boost: {bar > 60 ? "+50%" : bar > 30 ? "+20%" : "none"}</span>
+          <span className="text-gray-100 text-xs [text-shadow:0_1px_3px_#000]">tap to recharge</span>
         </div>
       </div>
 

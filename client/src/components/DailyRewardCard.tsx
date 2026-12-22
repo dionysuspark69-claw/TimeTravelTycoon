@@ -54,14 +54,14 @@ export function DailyRewardCard() {
           <div className="text-gray-300 text-xs mt-0.5">
             {canClaim
               ? <>Claim <span className="text-yellow-300 font-semibold">+{formatChronoValue(preview)}</span> · day {nextStreak} streak</>
-              : <>Next reward in <span className="text-cyan-300">{fmtCountdown(wait)}</span></>}
+              : <>Next reward in <span className="text-amber-100">{fmtCountdown(wait)}</span></>}
           </div>
         </div>
         <Button
           onClick={handleClaim}
           disabled={!canClaim}
           size="sm"
-          className="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 shrink-0 min-h-[44px]"
+          className="buy-button disabled:opacity-40 shrink-0 min-h-[44px]"
         >
           {canClaim ? "Claim" : "Claimed"}
         </Button>

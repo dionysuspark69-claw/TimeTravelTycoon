@@ -14,7 +14,7 @@ const RARITY_COLORS: Record<ArtifactRarity, string> = {
 };
 
 const RARITY_TEXT_COLORS: Record<ArtifactRarity, string> = {
-  common: "text-gray-600",
+  common: "text-gray-400",
   uncommon: "text-green-600",
   rare: "text-blue-600",
   epic: "text-purple-600",
@@ -37,7 +37,7 @@ export function CollectionsPanel() {
   
   return (
     <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-      <div className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 p-4 rounded-lg border border-purple-500/30">
+      <div className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 p-4 rounded-lg border border-white/10">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-bold text-white">Total Artifact Bonus</h3>
@@ -62,19 +62,19 @@ export function CollectionsPanel() {
       </div>
       
       {!currentCollection ? (
-        <Card className="bg-gray-900/50 border-gray-700">
+        <Card className="bg-[var(--era-card)] border-gray-700">
           <CardContent className="py-8 text-center">
-            <Lock className="w-12 h-12 text-gray-500 mx-auto mb-3" />
+            <Lock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
             <p className="text-gray-400">
               No artifact collection available for this destination yet.
             </p>
-            <p className="text-sm text-gray-500 mt-2">
+            <p className="text-sm text-gray-300 mt-2">
               Try exploring other time periods!
             </p>
           </CardContent>
         </Card>
       ) : (
-        <Card className="bg-gray-900/50 border-gray-700">
+        <Card className="bg-[var(--era-card)] border-gray-700">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex-1">
@@ -126,13 +126,13 @@ export function CollectionsPanel() {
                         {discovered ? (
                           <Sparkles className={`w-4 h-4 ${RARITY_TEXT_COLORS[artifact.rarity]}`} />
                         ) : (
-                          <Lock className="w-4 h-4 text-gray-500" />
+                          <Lock className="w-4 h-4 text-gray-300" />
                         )}
-                        <h4 className={`font-semibold ${discovered ? 'text-white' : 'text-gray-500'}`}>
+                        <h4 className={`font-semibold ${discovered ? 'text-white' : 'text-gray-300'}`}>
                           {discovered ? artifact.name : '???'}
                         </h4>
                       </div>
-                      <p className={`text-sm ${discovered ? 'text-gray-400' : 'text-gray-600'}`}>
+                      <p className={`text-sm ${discovered ? 'text-gray-400' : 'text-gray-400'}`}>
                         {discovered ? artifact.description : 'Complete trips to discover'}
                       </p>
                       <div className="mt-2 flex gap-3 text-xs">
@@ -141,7 +141,7 @@ export function CollectionsPanel() {
                             +{(artifact.revenueBonus * 100).toFixed(1)}% revenue
                           </div>
                         )}
-                        <div className={discovered ? 'text-gray-500' : 'text-gray-600'}>
+                        <div className={discovered ? 'text-gray-300' : 'text-gray-400'}>
                           Drop chance: {(artifact.dropRate * 100).toFixed(3)}%
                         </div>
                       </div>

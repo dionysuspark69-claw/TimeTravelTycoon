@@ -1,5 +1,8 @@
-import { useEffect, useState, useMemo, Component, type ReactNode } from "react";
-import "@fontsource/inter";
+import { useEffect, useState, useMemo, Component, type CSSProperties, type ReactNode } from "react";
+import "@fontsource/figtree/400.css";
+import "@fontsource/figtree/600.css";
+import "@fontsource/figtree/700.css";
+import "@fontsource/fredoka/600.css";
 import { GameScene } from "./components/GameScene";
 import { GameUI } from "./components/GameUI";
 import { UpgradePanel } from "./components/UpgradePanel";
@@ -10,6 +13,8 @@ import { AchievementChecker } from "./components/AchievementChecker";
 import { FloatingTextManager } from "./components/FloatingTextManager";
 import { PrestigeTutorial } from "./components/PrestigeTutorial";
 import { ActiveEventsDisplay } from "./components/ActiveEventsDisplay";
+import { DEFAULT_THEME, ERA_ART } from "./lib/eraArt";
+import { useIdleGame } from "./lib/stores/useIdleGame";
 import { toast } from "sonner";
 import { Toaster } from "./components/ui/sonner";
 import { useAuth } from "./lib/stores/useAuth";
@@ -75,6 +80,8 @@ function App() {
   const { loading: authLoading, isAuthenticated } = useAuth();
   const synced = useSaveState((s) => s.synced);
   const isActiveTab = useActiveTab();
+  const era = useIdleGame((s) => s.currentDestination);
+  const theme = ERA_ART[era] ?? DEFAULT_THEME;
 
   useGameSave(isActiveTab);
 
@@ -154,7 +161,10 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <div className="w-full h-full flex flex-col bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 overflow-hidden">
+      <div
+        className="w-full h-full flex flex-col overflow-hidden transition-colors duration-300"
+        style={{ "--era-deep": theme.deep, "--era-card": theme.card, backgroundColor: theme.deep } as CSSProperties}
+      >
         <div className="flex-1 relative">
           <GameScene />
           <GameUI />

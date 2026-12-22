@@ -63,3 +63,32 @@ canvas {
   60%  { opacity: 1; transform: translate(-50%, -120%) scale(1.1); }
   100% { opacity: 0; transform: translate(-50%, -180%) scale(0.8); }
 }
+
+/* Outside @layer so these win over the shared button's own colours. */
+.font-display { font-family: Fredoka, Figtree, sans-serif; font-weight: 600; }
+.hud-badge { border-radius: 1rem; color: #fff; background: rgba(18, 12, 20, 0.66); }
+.buy-button { background: #f2c14e; color: #241a08; font-family: Fredoka, Figtree, sans-serif; font-weight: 600; min-height: 44px; border-radius: 0.75rem; font-size: 0.95rem; }
+.buy-button:hover { background: #ffd56b; }
+.buy-button:disabled { background: rgba(255, 255, 255, 0.12); color: #e8e0dc; opacity: 1; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+.era-stage-in { animation: eraIn 0.35s ease-out; }
+.passenger { transition: opacity 300ms ease, transform 420ms ease; }
+.passenger-bob { animation: passengerBob 1.5s ease-in-out infinite; }
+.time-machine { transition: transform 420ms cubic-bezier(0.5, 0, 0.3, 1), opacity 300ms ease; }
+.time-beam {
+  left: 45%; top: 0; width: 10%; height: 62%; pointer-events: none;
+  background: linear-gradient(rgba(150, 250, 240, 0), rgba(170, 255, 246, 0.85));
+  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  transition: opacity 260ms ease;
+}
+
+@keyframes eraIn { from { opacity: 0; } }
+@keyframes passengerBob { 50% { transform: translateY(-2.5%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .era-stage-in, .passenger-bob { animation: none; }
+  .passenger, .time-machine, .time-beam { transition: opacity 300ms ease; transform: none !important; }
+}
