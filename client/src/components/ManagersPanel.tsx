@@ -74,7 +74,7 @@ export function ManagersPanel() {
         return (
           <Card
             key={manager.id}
-            className="bg-gray-900/50 border-cyan-500/30 p-3"
+            className="bg-[var(--era-card)] border-white/10 p-3"
             style={{
               borderLeftWidth: 4,
               borderLeftColor: manager.color
@@ -88,7 +88,7 @@ export function ManagersPanel() {
                 </div>
                 <div className="text-gray-400 text-sm">{manager.description}</div>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
-                  <div className="text-cyan-400 text-sm">
+                  <div className="text-amber-200 text-sm">
                     Level {level}/{manager.maxLevel}
                   </div>
                   {level > 0 && (
@@ -110,8 +110,8 @@ export function ManagersPanel() {
                       const isOptionA = chosen === branch.optionA.id;
                       return (
                         <div key={branch.milestone} className="flex items-start gap-2 text-xs">
-                          <GitBranch className="w-3 h-3 text-cyan-400 mt-0.5 shrink-0" />
-                          <span className="text-cyan-300 font-semibold">{option.name}:</span>
+                          <GitBranch className="w-3 h-3 text-amber-200 mt-0.5 shrink-0" />
+                          <span className="text-amber-100 font-semibold">{option.name}:</span>
                           <span className="text-gray-400">{option.description}</span>
                         </div>
                       );
@@ -126,10 +126,10 @@ export function ManagersPanel() {
                     } else {
                       // Locked - show upcoming branch choice
                       return (
-                        <div key={branch.milestone} className="flex items-center gap-2 text-xs text-gray-600">
+                        <div key={branch.milestone} className="flex items-center gap-2 text-xs text-gray-400">
                           <GitBranch className="w-3 h-3" />
                           <span className="font-semibold">Lv{branch.milestone}: Choose specialization</span>
-                          <span className="text-gray-700">({branch.optionA.name} / {branch.optionB.name})</span>
+                          <span className="text-gray-400">({branch.optionA.name} / {branch.optionB.name})</span>
                         </div>
                       );
                     }
@@ -147,7 +147,7 @@ export function ManagersPanel() {
                     </div>
                   ))}
                   {!MANAGER_PERK_BRANCHES[manager.id] && manager.perks.filter(p => level < p.level).map((perk, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-xs text-gray-600">
+                    <div key={idx} className="flex items-center gap-2 text-xs text-gray-400">
                       <Sparkles className="w-3 h-3" />
                       <span className="font-semibold">Level {perk.level}: {perk.name}</span>
                     </div>
@@ -160,7 +160,7 @@ export function ManagersPanel() {
                     onClick={triggerOverclock}
                     disabled={overclockActive || overclockCooldownLeft > 0}
                     size="sm"
-                    className={`min-h-[44px] ${overclockActive ? "bg-yellow-600 animate-pulse" : "bg-purple-600 hover:bg-purple-700"}`}
+                    className={`min-h-[44px] ${overclockActive ? "bg-yellow-600 animate-pulse" : "buy-button"}`}
                   >
                     <Bolt className="w-4 h-4 mr-1" />
                     {overclockActive 
@@ -175,7 +175,7 @@ export function ManagersPanel() {
                     onClick={() => upgradeManager(manager.id, chronocoins, spendChronocoins)}
                     disabled={chronocoins < cost}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 min-h-[44px]"
+                    className="buy-button min-h-[44px]"
                   >
                     <ArrowUp className="w-4 h-4 mr-1" />
                     {formatChronoValue(cost)}

@@ -72,13 +72,13 @@ export function NextGoalWidget() {
     : null;
 
   return (
-    <div className="h-8 bg-black/70 backdrop-blur flex items-center justify-between px-3 gap-2">
+    <div className="h-8 bg-[var(--era-deep)] flex items-center justify-between px-3 gap-2">
       <div className="flex items-center gap-2 min-w-0 flex-1">
-        <span className={`text-xs font-bold shrink-0 ${isMission ? "text-yellow-400" : "text-cyan-500"}`}>
+        <span className={`text-xs font-bold shrink-0 ${isMission ? "text-yellow-400" : "text-amber-200"}`}>
           {isMission ? "MISSION:" : "NEXT GOAL:"}
         </span>
         {isMission && activeMission && (
-          <span className="text-gray-500 text-xs shrink-0">{activeMission.icon}</span>
+          <span className="text-gray-300 text-xs shrink-0">{activeMission.icon}</span>
         )}
         <span className="text-white text-xs truncate">{goal}</span>
       </div>

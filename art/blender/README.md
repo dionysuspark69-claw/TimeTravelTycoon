@@ -1,7 +1,7 @@
 # Era artwork
 
-Blender scenes for the redesigned game screen. Not used by the game yet.
-The finished pictures are in `art/rendered`.
+Blender scenes for the game screen (`client/src/lib/eraArt.ts` lists the eras that have one).
+The finished pictures are in `client/src/assets/eras`.
 
 The passengers and main props are Meshy models. They are not in git (about 34 MB):
 put the `.glb` files in `meshy/`, or make new ones with `python meshy/batch.py`

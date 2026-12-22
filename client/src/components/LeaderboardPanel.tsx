@@ -26,7 +26,7 @@ const CATEGORIES: Category[] = [
   {
     key: "totalTripsCompleted",
     label: "Trips",
-    icon: <Zap className="w-4 h-4 text-cyan-400" />,
+    icon: <Zap className="w-4 h-4 text-amber-200" />,
     format: (v) => Number(v).toLocaleString(),
   },
   {
@@ -128,7 +128,7 @@ export function LeaderboardPanel() {
     <div className="space-y-3">
       {/* My Ranks Summary */}
       {isAuthenticated && Object.keys(myRanks).length > 0 && (
-        <div className="bg-black/40 border border-cyan-500/20 rounded-lg p-3">
+        <div className="bg-black/40 border border-white/10 rounded-lg p-3">
           <p className="text-xs text-gray-400 mb-2 font-semibold uppercase tracking-wide">Your Global Rankings</p>
           <div className="grid grid-cols-3 gap-2">
             {CATEGORIES.map(cat => (
@@ -143,7 +143,7 @@ export function LeaderboardPanel() {
               >
                 <div className="flex items-center justify-center gap-1 mb-0.5">{cat.icon}</div>
                 <div className="text-xs text-gray-400">{cat.label}</div>
-                <div className={`text-sm font-bold ${myRanks[cat.key] ? "text-white" : "text-gray-600"}`}>
+                <div className={`text-sm font-bold ${myRanks[cat.key] ? "text-white" : "text-gray-400"}`}>
                   {myRanks[cat.key] ? `#${myRanks[cat.key]}` : "—"}
                 </div>
               </button>
@@ -160,7 +160,7 @@ export function LeaderboardPanel() {
             onClick={() => setActiveCategory(cat.key)}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all ${
               activeCategory === cat.key
-                ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                ? "bg-cyan-500/20 text-amber-100 border border-cyan-500/40"
                 : "bg-white/5 text-gray-400 border border-white/10 hover:bg-white/10"
             }`}
           >
@@ -171,7 +171,7 @@ export function LeaderboardPanel() {
       </div>
 
       {/* Leaderboard Table */}
-      <div className="bg-black/40 border border-cyan-500/20 rounded-lg overflow-hidden">
+      <div className="bg-black/40 border border-white/10 rounded-lg overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
           <div className="flex items-center gap-2">
             {activeCat.icon}
@@ -180,7 +180,7 @@ export function LeaderboardPanel() {
           <button
             onClick={() => fetchLeaderboard(activeCategory)}
             disabled={loading}
-            className="text-gray-500 hover:text-gray-300 transition-colors"
+            className="text-gray-300 hover:text-gray-300 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -188,10 +188,10 @@ export function LeaderboardPanel() {
 
         {loading ? (
           <div className="flex items-center justify-center py-8">
-            <RefreshCw className="w-5 h-5 animate-spin text-cyan-400" />
+            <RefreshCw className="w-5 h-5 animate-spin text-amber-200" />
           </div>
         ) : entries.length === 0 ? (
-          <div className="text-center py-8 text-gray-500 text-sm">
+          <div className="text-center py-8 text-gray-300 text-sm">
             No players yet. Be the first!
           </div>
         ) : (
@@ -205,12 +205,12 @@ export function LeaderboardPanel() {
                     isMe ? "bg-cyan-500/10 border-l-2 border-cyan-500" : "hover:bg-white/5"
                   }`}
                 >
-                  <div className={`w-8 text-center text-sm shrink-0 ${RANK_STYLES[entry.rank] || "text-gray-500"}`}>
+                  <div className={`w-8 text-center text-sm shrink-0 ${RANK_STYLES[entry.rank] || "text-gray-300"}`}>
                     {RANK_ICONS[entry.rank] || `#${entry.rank}`}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className={`text-sm font-medium truncate ${isMe ? "text-cyan-300" : "text-white"}`}>
-                      {entry.username} {isMe && <span className="text-xs text-cyan-500">(you)</span>}
+                    <div className={`text-sm font-medium truncate ${isMe ? "text-amber-100" : "text-white"}`}>
+                      {entry.username} {isMe && <span className="text-xs text-amber-200">(you)</span>}
                     </div>
                   </div>
                   <div className={`text-sm font-bold shrink-0 ${RANK_STYLES[entry.rank] || "text-gray-300"}`}>
@@ -223,12 +223,12 @@ export function LeaderboardPanel() {
             {/* My entry if outside top 10 */}
             {myEntry && !isMyRankInTop && (
               <>
-                <div className="px-3 py-1 text-center text-xs text-gray-600">• • •</div>
+                <div className="px-3 py-1 text-center text-xs text-gray-400">• • •</div>
                 <div className="flex items-center gap-3 px-3 py-2.5 bg-cyan-500/10 border-l-2 border-cyan-500">
-                  <div className="w-8 text-center text-sm text-cyan-400 shrink-0">#{myEntry.rank}</div>
+                  <div className="w-8 text-center text-sm text-amber-200 shrink-0">#{myEntry.rank}</div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-cyan-300 truncate">
-                      {myEntry.username} <span className="text-xs text-cyan-500">(you)</span>
+                    <div className="text-sm font-medium text-amber-100 truncate">
+                      {myEntry.username} <span className="text-xs text-amber-200">(you)</span>
                     </div>
                   </div>
                   <div className="text-sm font-bold text-gray-300 shrink-0">
@@ -242,13 +242,13 @@ export function LeaderboardPanel() {
       </div>
 
       {lastUpdated && (
-        <p className="text-xs text-gray-600 text-right">
+        <p className="text-xs text-gray-400 text-right">
           Updated {lastUpdated.toLocaleTimeString()}
         </p>
       )}
 
       {!isAuthenticated && (
-        <p className="text-xs text-gray-500 text-center bg-black/30 rounded-lg p-2 border border-white/10">
+        <p className="text-xs text-gray-300 text-center bg-black/30 rounded-lg p-2 border border-white/10">
           Sign in to appear on the leaderboard
         </p>
       )}

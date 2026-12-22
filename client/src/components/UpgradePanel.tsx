@@ -3,7 +3,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
-import { ArrowUp, MapPin, Users, Trophy, Settings, Plus, Minus, Sparkles, ChevronDown, ChevronUp, Medal, Target } from "lucide-react";
+import { MapPin, Users, Trophy, Settings, Plus, Minus, Sparkles, ChevronDown, ChevronUp, Medal, Target } from "lucide-react";
 import { ManagersPanel } from "./ManagersPanel";
 import { AchievementsPanel } from "./AchievementsPanel";
 import { MissionsPanel } from "./MissionsPanel";
@@ -14,6 +14,8 @@ import { DailyRewardCard } from "./DailyRewardCard";
 import { useDailyReward } from "@/lib/stores/useDailyReward";
 import { useAchievements } from "@/lib/stores/useAchievements";
 import { useArtifacts, ARTIFACT_COLLECTIONS } from "@/lib/stores/useArtifacts";
+import { Coin } from "./Coin";
+import { EraPicker } from "./EraPicker";
 import { useState } from "react";
 import { formatChronoValue } from "@/lib/utils";
 import { VIP_PAY, getBoardingMs, getMaxQueue, getVipRate } from "@/lib/tripParams";
@@ -44,7 +46,7 @@ function DestinationsList() {
         return (
           <Card
             key={destination.id}
-            className="bg-gray-900/50 border-cyan-500/30 p-3"
+            className="bg-[var(--era-card)] border-white/10 p-3"
             style={{
               borderColor: isCurrent ? destination.color : undefined,
               borderWidth: isCurrent ? 2 : 1,
@@ -52,7 +54,7 @@ function DestinationsList() {
           >
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <div className="text-white font-semibold flex items-center gap-2">
+                <div className="text-white font-display text-base flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: destination.color }} />
                   {destination.name}
                   {/* Artifact badge */}
@@ -63,21 +65,21 @@ function DestinationsList() {
                           ? "bg-yellow-500/30 text-yellow-300 border border-yellow-500/40"
                           : artifactCount > 0
                           ? "bg-purple-500/30 text-purple-300 border border-purple-500/40"
-                          : "bg-gray-700/50 text-gray-500 border border-gray-600/30"
+                          : "bg-gray-700/50 text-gray-300 border border-gray-600/30"
                       }`}
                     >
                       {collectionDone ? "⭐" : "🔮"} {artifactCount}/{artifactTotal}
                     </span>
                   )}
                 </div>
-                <div className="text-gray-400 text-sm">{destination.era}</div>
-                <div className="text-gray-500 text-xs">{destination.description}</div>
-                <div className="text-cyan-400 text-sm mt-1">Base Fare: {destination.baseFare}</div>
+                <div className="text-gray-300 text-sm">{destination.era}</div>
+                <div className="text-gray-300 text-xs">{destination.description}</div>
+                <div className="text-amber-200 text-sm mt-1">Base Fare: {destination.baseFare}</div>
                 {destination.specialTrait && (
                   <div className="flex items-center gap-1 mt-1">
                     <span className="text-xs">{destination.specialTrait.icon}</span>
-                    <span className="text-xs font-semibold text-cyan-300">{destination.specialTrait.label}</span>
-                    <span className="text-xs text-gray-500">— {destination.specialTrait.description}</span>
+                    <span className="text-xs font-semibold text-amber-100">{destination.specialTrait.label}</span>
+                    <span className="text-xs text-gray-300">— {destination.specialTrait.description}</span>
                   </div>
                 )}
                 {destination.pros.length > 0 && (
@@ -107,15 +109,15 @@ function DestinationsList() {
                     onClick={() => unlockDestination(destination.id)}
                     disabled={chronocoins < destination.unlockCost}
                     size="sm"
-                    className="bg-purple-600 hover:bg-purple-700"
+                    className="buy-button"
                   >
-                    Unlock {formatChronoValue(destination.unlockCost)}
+                    Unlock <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(destination.unlockCost)}
                   </Button>
                 ) : !isCurrent ? (
                   <Button
                     onClick={() => setDestination(destination.id)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700"
+                    className="buy-button"
                   >
                     <MapPin className="w-4 h-4 mr-1" />
                     Select
@@ -142,7 +144,7 @@ function fmtPayback(secs: number): string {
 function paybackColor(secs: number): string {
   if (secs < 30) return "text-green-400";
   if (secs < 120) return "text-yellow-400";
-  return "text-gray-500";
+  return "text-gray-300";
 }
 
 interface UpgradeCardDecorProps {
@@ -163,7 +165,7 @@ function UpgradeDecor({ isRecommended, canAfford, maxAffordable, gainPerSec, pay
   return (
     <div className="flex items-center gap-2 mt-1 flex-wrap">
       {isRecommended && (
-        <span className="bg-cyan-500/20 text-cyan-400 text-xs px-1 rounded font-semibold">
+        <span className="bg-cyan-500/20 text-amber-200 text-xs px-1 rounded font-semibold">
           {canAfford
             ? "⚡ Best"
             : maxAffordable > 0
@@ -172,7 +174,7 @@ function UpgradeDecor({ isRecommended, canAfford, maxAffordable, gainPerSec, pay
         </span>
       )}
       {showNeedMore ? (
-        <span className="text-gray-500 text-xs">
+        <span className="text-gray-300 text-xs">
           Need {formatChronoValue(Math.max(0, shortfall))} more
         </span>
       ) : (
@@ -286,14 +288,14 @@ export function UpgradePanel() {
   const canAffordBuyTimeMachine = chronocoins >= buyTimeMachineCost && buyTimeMachineEffectiveMultiplier > 0;
   
   return (
-    <div className="w-full bg-black/80 backdrop-blur-sm border-t border-cyan-500/30" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="flex items-center justify-between p-2 border-b border-cyan-500/20">
-        <div className="text-cyan-400 font-semibold text-sm">Game Menu</div>
+    <div className="w-full bg-[var(--era-deep)]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="flex items-center gap-2 p-2">
+        <EraPicker />
         <Button
           onClick={() => setIsExpanded(!isExpanded)}
           variant="ghost"
           size="sm"
-          className="text-cyan-400 hover:text-cyan-300"
+          className="shrink-0 min-h-[44px] text-white hover:bg-white/10 hover:text-white"
         >
           {isExpanded ? (
             <>
@@ -310,88 +312,91 @@ export function UpgradePanel() {
       </div>
       
       {isExpanded && (
-        <div className="p-2 md:p-4">
+        <div className="px-2 pb-2">
           <Tabs defaultValue="upgrades" className="w-full">
-        <TabsList className="grid w-full grid-cols-6 bg-gray-900">
-          <TabsTrigger value="upgrades" className="flex items-center gap-2 text-xs sm:text-sm px-1 sm:px-3 min-h-[44px]">
+        <TabsList className="grid w-full grid-cols-6 bg-black/30">
+          <TabsTrigger value="upgrades" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Settings className="w-4 h-4" />
-            <span className="hidden sm:inline">Upgrades</span>
+            <span>Upgrades</span>
           </TabsTrigger>
-          <TabsTrigger value="destinations" className="flex items-center gap-2 text-xs sm:text-sm px-1 sm:px-3 min-h-[44px]">
+          <TabsTrigger value="destinations" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <MapPin className="w-4 h-4" />
-            <span className="hidden sm:inline">Travel</span>
+            <span>Travel</span>
           </TabsTrigger>
-          <TabsTrigger value="team" className="flex items-center gap-2 text-xs sm:text-sm px-1 sm:px-3 min-h-[44px]">
+          <TabsTrigger value="team" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Users className="w-4 h-4" />
-            <span className="hidden sm:inline">Team</span>
+            <span>Team</span>
           </TabsTrigger>
-          <TabsTrigger value="quests" className="flex items-center gap-2 relative text-xs sm:text-sm px-1 sm:px-3 min-h-[44px]">
+          <TabsTrigger value="quests" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 relative text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Target className="w-4 h-4" />
-            <span className="hidden sm:inline">Quests</span>
+            <span>Quests</span>
             {questsDot && (
               <div className="absolute -top-1 -right-1 w-3 h-3 bg-purple-400 rounded-full border border-gray-900" />
             )}
           </TabsTrigger>
-          <TabsTrigger value="awards" className="flex items-center gap-2 relative text-xs sm:text-sm px-1 sm:px-3 min-h-[44px]">
+          <TabsTrigger value="awards" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 relative text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Trophy className="w-4 h-4" />
-            <span className="hidden sm:inline">Collection</span>
+            <span>Collection</span>
             {unclaimedCount > 0 && (
               <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border border-gray-900" />
             )}
           </TabsTrigger>
-          <TabsTrigger value="leaderboard" className="flex items-center gap-2 text-xs sm:text-sm px-1 sm:px-3 min-h-[44px]">
+          <TabsTrigger value="leaderboard" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Medal className="w-4 h-4" />
-            <span className="hidden sm:inline">Ranks</span>
+            <span>Ranks</span>
           </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="upgrades" className="space-y-2 mt-4 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="upgrades" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+          <div className="lg:flex lg:items-center lg:justify-between lg:gap-4">
           {/* Compact Decision Header */}
-          <Card className="bg-gray-900/60 border-cyan-500/20 px-3 py-2 mb-1">
+          <Card className="bg-[var(--era-card)] border-white/10 px-3 py-2 mb-1">
             <div className="flex items-center gap-1.5 mb-0.5">
               <span className="text-white font-bold text-xs">Recommended:</span>
               <span className="text-white text-xs">{economy.recommendation}</span>
-              <span className="bg-cyan-500/20 text-cyan-400 text-xs px-1 rounded ml-1">⚡</span>
+              <span className="bg-cyan-500/20 text-amber-200 text-xs px-1 rounded ml-1">⚡</span>
             </div>
-            <div className="text-gray-400 text-xs mb-0.5">Reason: {economy.recommendationReason}</div>
+            <div className="text-gray-300 text-xs mb-0.5">Reason: {economy.recommendationReason}</div>
             <div className="text-xs text-amber-400">
               Bottleneck: {economy.bottleneckShortLabel}
             </div>
           </Card>
 
-          <div className="mb-3">
-            <div className="text-cyan-400 text-xs font-semibold mb-2">Purchase Quantity</div>
+          <div className="mb-2 shrink-0 lg:flex lg:items-center lg:gap-3">
+            <div className="text-amber-200 text-xs font-semibold mb-1 lg:mb-0">Purchase Quantity</div>
             <ToggleGroup 
               type="single" 
               value={String(multiplier)} 
               onValueChange={(value) => value && setMultiplier(value === 'max' ? 'max' : Number(value))}
               className="justify-start flex-wrap gap-1"
             >
-              <ToggleGroupItem value="1" className="text-xs px-2 py-1 min-h-[32px] data-[state=on]:bg-cyan-600 data-[state=on]:text-white">
+              <ToggleGroupItem value="1" className="text-xs px-2 py-1 min-h-[40px] data-[state=on]:bg-[#f2c14e] data-[state=on]:text-[#241a08]">
                 1x
               </ToggleGroupItem>
-              <ToggleGroupItem value="5" className="text-xs px-2 py-1 min-h-[32px] data-[state=on]:bg-cyan-600 data-[state=on]:text-white">
+              <ToggleGroupItem value="5" className="text-xs px-2 py-1 min-h-[40px] data-[state=on]:bg-[#f2c14e] data-[state=on]:text-[#241a08]">
                 5x
               </ToggleGroupItem>
-              <ToggleGroupItem value="10" className="text-xs px-2 py-1 min-h-[32px] data-[state=on]:bg-cyan-600 data-[state=on]:text-white">
+              <ToggleGroupItem value="10" className="text-xs px-2 py-1 min-h-[40px] data-[state=on]:bg-[#f2c14e] data-[state=on]:text-[#241a08]">
                 10x
               </ToggleGroupItem>
-              <ToggleGroupItem value="100" className="text-xs px-2 py-1 min-h-[32px] data-[state=on]:bg-cyan-600 data-[state=on]:text-white">
+              <ToggleGroupItem value="100" className="text-xs px-2 py-1 min-h-[40px] data-[state=on]:bg-[#f2c14e] data-[state=on]:text-[#241a08]">
                 100x
               </ToggleGroupItem>
-              <ToggleGroupItem value="max" className="text-xs px-2 py-1 min-h-[32px] data-[state=on]:bg-purple-600 data-[state=on]:text-white">
+              <ToggleGroupItem value="max" className="text-xs px-2 py-1 min-h-[40px] data-[state=on]:bg-purple-600 data-[state=on]:text-white">
                 Max
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
+          </div>
           
-          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 mt-1">Core Upgrades</div>
+          <div className="text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2 mt-1">Core Upgrades</div>
 
-          <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+          <div className="grid gap-2 lg:grid-cols-2">
+          <Card className="bg-[var(--era-card)] border-white/10 p-3">
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <div className="text-white font-semibold">Time Machine Level</div>
-                <div className="text-gray-400 text-sm">Level {timeMachineLevel} - Increase fare per trip</div>
+                <div className="text-white font-display text-base">Time Machine Level</div>
+                <div className="text-gray-300 text-sm">Level {timeMachineLevel} - Increase fare per trip</div>
                 <UpgradeDecor
                   isRecommended={economy.recommendationKey === "timeMachine"}
                   canAfford={canAffordTimeMachine}
@@ -412,19 +417,18 @@ export function UpgradePanel() {
                 onClick={() => upgradeTimeMachine(timeMachineEffectiveMultiplier)}
                 disabled={!canAffordTimeMachine}
                 size="sm"
-                className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                className="buy-button ml-2 shrink-0"
               >
-                <ArrowUp className="w-4 h-4 mr-1" />
-                Buy {timeMachineEffectiveMultiplier}x - {formatChronoValue(timeMachineCost)}
+                Buy{timeMachineEffectiveMultiplier > 1 ? ` ×${timeMachineEffectiveMultiplier}` : ""} <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(timeMachineCost)}
               </Button>
             </div>
           </Card>
           
-          <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+          <Card className="bg-[var(--era-card)] border-white/10 p-3">
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <div className="text-white font-semibold">Capacity</div>
-                <div className="text-gray-400 text-sm">Level {timeMachineCapacity} - Customers per trip</div>
+                <div className="text-white font-display text-base">Capacity</div>
+                <div className="text-gray-300 text-sm">Level {timeMachineCapacity} - Customers per trip</div>
                 <UpgradeDecor
                   isRecommended={economy.recommendationKey === "capacity"}
                   canAfford={canAffordCapacity}
@@ -445,19 +449,18 @@ export function UpgradePanel() {
                 onClick={() => upgradeCapacity(capacityEffectiveMultiplier)}
                 disabled={!canAffordCapacity}
                 size="sm"
-                className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                className="buy-button ml-2 shrink-0"
               >
-                <ArrowUp className="w-4 h-4 mr-1" />
-                Buy {capacityEffectiveMultiplier}x - {formatChronoValue(capacityCost)}
+                Buy{capacityEffectiveMultiplier > 1 ? ` ×${capacityEffectiveMultiplier}` : ""} <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(capacityCost)}
               </Button>
             </div>
           </Card>
           
-          <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+          <Card className="bg-[var(--era-card)] border-white/10 p-3">
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <div className="text-white font-semibold">Speed</div>
-                <div className="text-gray-400 text-sm">Level {timeMachineSpeed} - Faster trips</div>
+                <div className="text-white font-display text-base">Speed</div>
+                <div className="text-gray-300 text-sm">Level {timeMachineSpeed} - Faster trips</div>
                 <UpgradeDecor
                   isRecommended={economy.recommendationKey === "speed"}
                   canAfford={canAffordSpeed}
@@ -478,19 +481,18 @@ export function UpgradePanel() {
                 onClick={() => upgradeSpeed(speedEffectiveMultiplier)}
                 disabled={!canAffordSpeed}
                 size="sm"
-                className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                className="buy-button ml-2 shrink-0"
               >
-                <ArrowUp className="w-4 h-4 mr-1" />
-                Buy {speedEffectiveMultiplier}x - {formatChronoValue(speedCost)}
+                Buy{speedEffectiveMultiplier > 1 ? ` ×${speedEffectiveMultiplier}` : ""} <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(speedCost)}
               </Button>
             </div>
           </Card>
           
-          <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+          <Card className="bg-[var(--era-card)] border-white/10 p-3">
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <div className="text-white font-semibold">Customer Generation</div>
-                <div className="text-gray-400 text-sm">Level {customerGenerationRate} - More customers</div>
+                <div className="text-white font-display text-base">Customer Generation</div>
+                <div className="text-gray-300 text-sm">Level {customerGenerationRate} - More customers</div>
                 <UpgradeDecor
                   isRecommended={economy.recommendationKey === "customerRate"}
                   canAfford={canAffordCustomerRate}
@@ -511,22 +513,21 @@ export function UpgradePanel() {
                 onClick={() => upgradeCustomerRate(customerRateEffectiveMultiplier)}
                 disabled={!canAffordCustomerRate}
                 size="sm"
-                className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                className="buy-button ml-2 shrink-0"
               >
-                <ArrowUp className="w-4 h-4 mr-1" />
-                Buy {customerRateEffectiveMultiplier}x - {formatChronoValue(customerRateCost)}
+                Buy{customerRateEffectiveMultiplier > 1 ? ` ×${customerRateEffectiveMultiplier}` : ""} <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(customerRateCost)}
               </Button>
             </div>
           </Card>
           
-          <Card className="bg-purple-900/50 border-purple-500/30 p-3">
+          <Card className="bg-[var(--era-card)] border-white/10 p-3">
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <div className="text-white font-semibold flex items-center gap-2">
+                <div className="text-white font-display text-base flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-400" />
                   Time Machines
                 </div>
-                <div className="text-gray-400 text-sm">Own {timeMachineCount} - {timeMachineCount * timeMachineCapacity} total capacity</div>
+                <div className="text-gray-300 text-sm">Own {timeMachineCount} - {timeMachineCount * timeMachineCapacity} total capacity</div>
                 <UpgradeDecor
                   isRecommended={economy.recommendationKey === "buyMachine"}
                   canAfford={canAffordBuyTimeMachine}
@@ -547,13 +548,14 @@ export function UpgradePanel() {
                 onClick={() => buyTimeMachine(buyTimeMachineEffectiveMultiplier)}
                 disabled={!canAffordBuyTimeMachine}
                 size="sm"
-                className="bg-purple-600 hover:bg-purple-700 ml-2 shrink-0"
+                className="buy-button ml-2 shrink-0"
               >
-                <Plus className="w-4 h-4 mr-1" />
-                Buy {buyTimeMachineEffectiveMultiplier}x - {formatChronoValue(buyTimeMachineCost)}
+                Buy{buyTimeMachineEffectiveMultiplier > 1 ? ` ×${buyTimeMachineEffectiveMultiplier}` : ""} <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(buyTimeMachineCost)}
               </Button>
             </div>
           </Card>
+
+          </div>
 
           {/* Advanced Operations collapsible section */}
           <button
@@ -567,7 +569,7 @@ export function UpgradePanel() {
             <div className="flex items-center gap-2">
               <span className="text-base">⚙️</span>
               <span className="font-bold text-sm">Advanced Operations</span>
-              <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">
+              <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-white/10">
                 {[queueSize, boardingSpeed, vipChance, artifactScanner, offlineInfra, autoDispatch, eraExpertise].filter(v => v > 1).length} active
               </span>
             </div>
@@ -576,63 +578,63 @@ export function UpgradePanel() {
 
           {showAdvanced && (
             <div className="space-y-2 mt-2 bg-gray-900/30 rounded-lg p-2 border border-gray-700/30">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">Operations</div>
+              <div className="text-xs font-semibold text-gray-300 uppercase tracking-wider mt-3 mb-1">Operations</div>
               {/* Queue Size */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">Queue Size</div>
-                    <div className="text-gray-400 text-sm">Level {queueSize} - Max queue: {getMaxQueue(queueSize)} customers</div>
+                    <div className="text-white font-display text-base">Queue Size</div>
+                    <div className="text-gray-300 text-sm">Level {queueSize} - Max queue: {getMaxQueue(queueSize)} customers</div>
                     <div className="text-xs text-blue-400">Throughput</div>
                   </div>
                   <Button
                     onClick={() => upgradeQueueSize(1)}
                     disabled={chronocoins < getQueueSizeCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getQueueSizeCost(1))}
                   </Button>
                 </div>
               </Card>
 
               {/* Boarding Speed */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">Boarding Speed</div>
-                    <div className="text-gray-400 text-sm">Level {boardingSpeed} - Board delay: {Math.round(getBoardingMs(boardingSpeed, autoDispatch))}ms</div>
+                    <div className="text-white font-display text-base">Boarding Speed</div>
+                    <div className="text-gray-300 text-sm">Level {boardingSpeed} - Board delay: {Math.round(getBoardingMs(boardingSpeed, autoDispatch))}ms</div>
                     <div className="text-xs text-blue-400">Throughput</div>
                   </div>
                   <Button
                     onClick={() => upgradeBoardingSpeed(1)}
                     disabled={chronocoins < getBoardingSpeedCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getBoardingSpeedCost(1))}
                   </Button>
                 </div>
               </Card>
 
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">Demand</div>
+              <div className="text-xs font-semibold text-gray-300 uppercase tracking-wider mt-3 mb-1">Demand</div>
               {/* VIP Chance */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">VIP Chance</div>
-                    <div className="text-gray-400 text-sm">Level {vipChance} - VIP rate: {(getVipRate(vipChance) * 100).toFixed(0)}%, each pays {VIP_PAY}x</div>
+                    <div className="text-white font-display text-base">VIP Chance</div>
+                    <div className="text-gray-300 text-sm">Level {vipChance} - VIP rate: {(getVipRate(vipChance) * 100).toFixed(0)}%, each pays {VIP_PAY}x</div>
                     <div className="text-xs text-yellow-400">Revenue spike</div>
                   </div>
                   <Button
                     onClick={() => upgradeVipChance(1)}
                     disabled={chronocoins < getVipChanceCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getVipChanceCost(1))}
                   </Button>
                 </div>
@@ -640,83 +642,83 @@ export function UpgradePanel() {
 
               {/* Turnaround Time - hidden until mechanic is fully wired */}
 
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">Research</div>
+              <div className="text-xs font-semibold text-gray-300 uppercase tracking-wider mt-3 mb-1">Research</div>
               {/* Artifact Scanner */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">Artifact Scanner</div>
-                    <div className="text-gray-400 text-sm">Level {artifactScanner} - Drop multiplier: {(1 + (artifactScanner - 1) * 0.15).toFixed(2)}x</div>
+                    <div className="text-white font-display text-base">Artifact Scanner</div>
+                    <div className="text-gray-300 text-sm">Level {artifactScanner} - Drop multiplier: {(1 + (artifactScanner - 1) * 0.15).toFixed(2)}x</div>
                     <div className="text-xs text-purple-400">Collection</div>
                   </div>
                   <Button
                     onClick={() => upgradeArtifactScanner(1)}
                     disabled={chronocoins < getArtifactScannerCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getArtifactScannerCost(1))}
                   </Button>
                 </div>
               </Card>
 
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">Infrastructure</div>
+              <div className="text-xs font-semibold text-gray-300 uppercase tracking-wider mt-3 mb-1">Infrastructure</div>
               {/* Offline Infrastructure */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">Offline Infrastructure</div>
-                    <div className="text-gray-400 text-sm">Level {offlineInfra} - Offline cap: {240 + (offlineInfra - 1) * 60}min</div>
-                    <div className="text-xs text-gray-400">Offline cap</div>
+                    <div className="text-white font-display text-base">Offline Infrastructure</div>
+                    <div className="text-gray-300 text-sm">Level {offlineInfra} - Offline cap: {240 + (offlineInfra - 1) * 60}min</div>
+                    <div className="text-xs text-gray-300">Offline cap</div>
                   </div>
                   <Button
                     onClick={() => upgradeOfflineInfra(1)}
                     disabled={chronocoins < getOfflineInfraCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getOfflineInfraCost(1))}
                   </Button>
                 </div>
               </Card>
 
               {/* Auto-Dispatch */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">Auto-Dispatch</div>
-                    <div className="text-gray-400 text-sm">Level {autoDispatch} - Boarding takes {Math.round((1 - Math.max(0.4, 1 - (autoDispatch - 1) * 0.05)) * 100)}% less time (max 60%)</div>
-                    <div className="text-xs text-cyan-400">Efficiency</div>
+                    <div className="text-white font-display text-base">Auto-Dispatch</div>
+                    <div className="text-gray-300 text-sm">Level {autoDispatch} - Boarding takes {Math.round((1 - Math.max(0.4, 1 - (autoDispatch - 1) * 0.05)) * 100)}% less time (max 60%)</div>
+                    <div className="text-xs text-amber-200">Efficiency</div>
                   </div>
                   <Button
                     onClick={() => upgradeAutoDispatch(1)}
                     disabled={chronocoins < getAutoDispatchCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getAutoDispatchCost(1))}
                   </Button>
                 </div>
               </Card>
 
               {/* Era Expertise */}
-              <Card className="bg-gray-900/50 border-cyan-500/30 p-3">
+              <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-semibold">Era Expertise</div>
-                    <div className="text-gray-400 text-sm">Level {eraExpertise} - Era bonus: +{((eraExpertise - 1) * 5).toFixed(0)}%</div>
+                    <div className="text-white font-display text-base">Era Expertise</div>
+                    <div className="text-gray-300 text-sm">Level {eraExpertise} - Era bonus: +{((eraExpertise - 1) * 5).toFixed(0)}%</div>
                     <div className="text-xs text-orange-400">Era bonus</div>
                   </div>
                   <Button
                     onClick={() => upgradeEraExpertise(1)}
                     disabled={chronocoins < getEraExpertiseCost(1)}
                     size="sm"
-                    className="bg-cyan-600 hover:bg-cyan-700 ml-2 shrink-0"
+                    className="buy-button ml-2 shrink-0"
                   >
-                    <ArrowUp className="w-4 h-4 mr-1" />
+                    <Coin className="w-4 h-4 mr-1" />
                     {formatChronoValue(getEraExpertiseCost(1))}
                   </Button>
                 </div>
@@ -724,23 +726,23 @@ export function UpgradePanel() {
             </div>
           )}
 
-          <div className="border-t border-cyan-500/20 my-2 pt-2">
+          <div className="border-t border-white/10 my-2 pt-2">
             <AdBoostPanel />
           </div>
         </TabsContent>
         
-        <TabsContent value="team" className="space-y-2 mt-4 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="team" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
           <ManagersPanel />
         </TabsContent>
 
-        <TabsContent value="quests" className="space-y-2 mt-4 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="quests" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
           <DailyRewardCard />
-          <div className="border-t border-cyan-500/20 my-2 pt-2">
+          <div className="border-t border-white/10 my-2 pt-2">
             <MissionsPanel />
           </div>
         </TabsContent>
 
-        <TabsContent value="awards" className="mt-4 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="awards" className="mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
           {/* Achievements and Artifacts are co-equal collectible tracks. */}
           <Tabs defaultValue="achievements" className="w-full">
             <TabsList className="grid w-full grid-cols-2 bg-gray-800/70 mb-2">
@@ -761,11 +763,11 @@ export function UpgradePanel() {
           </Tabs>
         </TabsContent>
         
-        <TabsContent value="destinations" className="space-y-2 mt-4 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="destinations" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
           <DestinationsList />
         </TabsContent>
 
-        <TabsContent value="leaderboard" className="space-y-2 mt-4 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="leaderboard" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
           <LeaderboardPanel />
         </TabsContent>
           </Tabs>

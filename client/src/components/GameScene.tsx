@@ -2,6 +2,8 @@ import { EraDisplay } from "./EraDisplay";
 import { TemporalAnomaly } from "./TemporalAnomaly";
 import { ComboClick } from "./ComboClick";
 import { ArtifactOverlay } from "./ArtifactOverlay";
+import { EraStage } from "./EraStage";
+import { ERA_ART } from "@/lib/eraArt";
 import AntFarmViewport from "./AntFarmViewport";
 import { Component, ErrorInfo, ReactNode, Suspense, lazy } from "react";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
@@ -76,13 +78,13 @@ export function GameScene() {
   const currentDestination = useIdleGame(s => s.currentDestination);
   const use2DMode = useSettings(s => s.use2DMode);
 
-  // AntFarmViewport (cross-section world) is the default; Three.js only when 2D mode is off
+  // Eras without a painted scene use the cross-section world; Three.js only when 2D mode is off
   if (use2DMode) {
     return (
       <div className="w-full h-[50vh] md:h-[60vh] relative overflow-hidden flex items-center justify-center">
         <ComboClick />
         <WebGLErrorBoundary>
-          <AntFarmViewport />
+          {ERA_ART[currentDestination] ? <EraStage /> : <AntFarmViewport />}
         </WebGLErrorBoundary>
         <EraDisplay />
         <TemporalAnomaly />
