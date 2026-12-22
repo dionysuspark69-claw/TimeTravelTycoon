@@ -13,3 +13,10 @@ put the `.glb` files in `meshy/`, or make new ones with `python meshy/batch.py`
     v/bin/python post.py web             # adds sky and glow, writes the .webp files
 
 `place.py` sets where each model stands.
+
+The station pieces that appear as players upgrade:
+
+    v/bin/python station.py day hi && v/bin/python station.py night hi
+    v/bin/python pack_station.py ../../client/src/assets/station   # needs the passenger strips from post.py in web3/
+
+`client/src/lib/station.ts` sets which upgrade adds which piece.

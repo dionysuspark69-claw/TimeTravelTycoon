@@ -1,0 +1,67 @@
+import positions from "@/assets/station/positions.json";
+import crew from "@/assets/station/crew.webp";
+
+// Pieces of the station that appear as the player upgrades.
+export type StationPiece = keyof typeof positions;
+export type StationUpgrade = "capacity" | "customers" | "level" | "machines" | "managers";
+
+interface Step {
+  at: number;
+  piece?: StationPiece;
+  name: string;
+  // Takes the place of the step before it.
+  replaces?: boolean;
+}
+
+export const STATION_STEPS: Record<StationUpgrade, Step[]> = {
+  capacity: [
+    { at: 3, piece: "wood", name: "a wooden platform" },
+    { at: 12, piece: "stone", name: "a stone platform", replaces: true },
+  ],
+  machines: [
+    { at: 2, piece: "gate2", name: "Gate 2" },
+    { at: 3, piece: "gate3", name: "Gate 3" },
+  ],
+  managers: [
+    { at: 1, piece: "booth", name: "a ticket booth" },
+    { at: 3, name: "a platform guard" },
+  ],
+  level: [
+    { at: 5, piece: "sign", name: "a sign" },
+    { at: 20, piece: "arch", name: "a clock arch", replaces: true },
+  ],
+  customers: [
+    { at: 4, piece: "rope", name: "a rope line" },
+    { at: 12, piece: "shelter", name: "a covered queue", replaces: true },
+  ],
+};
+
+/** The pieces to draw, back to front. */
+export function stationPieces(levels: Record<StationUpgrade, number>): StationPiece[] {
+  const pieces: StationPiece[] = [];
+  for (const [upgrade, steps] of Object.entries(STATION_STEPS) as [StationUpgrade, Step[]][]) {
+    const reached = steps.filter((s) => levels[upgrade] >= s.at);
+    reached.forEach((step, i) => {
+      if (step.piece && !reached[i + 1]?.replaces) pieces.push(step.piece);
+    });
+  }
+  return pieces;
+}
+
+export function nextStationStep(upgrade: StationUpgrade, level: number): Step | undefined {
+  return STATION_STEPS[upgrade].find((s) => level < s.at);
+}
+
+const images = import.meta.glob<string>("../assets/station/*-*.webp", { eager: true, query: "?url", import: "default" });
+
+export function pieceImage(piece: StationPiece, night: boolean) {
+  return images[`../assets/station/${night ? "night" : "day"}-${piece}.webp`];
+}
+
+export const piecePosition = (piece: StationPiece) => {
+  const { left, top, width } = positions[piece];
+  return { left: `${left}%`, top: `${top}%`, width: `${width}%` };
+};
+
+// Staff and extra customers from other eras, six to a strip.
+export const CREW = { image: crew, count: 6 };

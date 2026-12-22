@@ -51,7 +51,7 @@ export function EraDisplay() {
   return (
     <div
       className={`
-        hidden md:block absolute top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-10
+        hidden md:block absolute top-[calc(env(safe-area-inset-top)+0.75rem)] right-[8.75rem] z-10
         pointer-events-none select-none
         transition-all duration-300 ease-in-out
         w-max max-w-[90vw]

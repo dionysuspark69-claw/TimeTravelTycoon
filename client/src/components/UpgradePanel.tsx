@@ -15,6 +15,8 @@ import { useDailyReward } from "@/lib/stores/useDailyReward";
 import { useAchievements } from "@/lib/stores/useAchievements";
 import { useArtifacts, ARTIFACT_COLLECTIONS } from "@/lib/stores/useArtifacts";
 import { Coin } from "./Coin";
+import { ERA_ART } from "@/lib/eraArt";
+import { nextStationStep, type StationUpgrade } from "@/lib/station";
 import { EraPicker } from "./EraPicker";
 import { useState } from "react";
 import { formatChronoValue } from "@/lib/utils";
@@ -186,6 +188,14 @@ function UpgradeDecor({ isRecommended, canAfford, maxAffordable, gainPerSec, pay
       )}
     </div>
   );
+}
+
+/** Tells the player what the next levels will add to the scene. */
+function StationHint({ upgrade, level }: { upgrade: StationUpgrade; level: number }) {
+  const painted = useIdleGame((s) => s.currentDestination in ERA_ART);
+  const next = nextStationStep(upgrade, level);
+  if (!painted || !next) return null;
+  return <div className="text-xs text-amber-100 mt-1">Adds {next.name} at {upgrade === "machines" ? `${next.at} machines` : `level ${next.at}`}</div>;
 }
 
 export function UpgradePanel() {
@@ -406,6 +416,7 @@ export function UpgradePanel() {
                   cost={timeMachineCost}
                   chronocoins={chronocoins}
                 />
+                <StationHint upgrade="level" level={timeMachineLevel} />
                 {multiplier !== 1 && !canAffordTimeMachine && timeMachineEffectiveMultiplier === 0 && (
                   <div className="text-yellow-400 text-xs mt-1">Max: 0 (need more coins)</div>
                 )}
@@ -438,6 +449,7 @@ export function UpgradePanel() {
                   cost={capacityCost}
                   chronocoins={chronocoins}
                 />
+                <StationHint upgrade="capacity" level={timeMachineCapacity} />
                 {multiplier !== 1 && !canAffordCapacity && capacityEffectiveMultiplier === 0 && (
                   <div className="text-yellow-400 text-xs mt-1">Max: 0 (need more coins)</div>
                 )}
@@ -502,6 +514,7 @@ export function UpgradePanel() {
                   cost={customerRateCost}
                   chronocoins={chronocoins}
                 />
+                <StationHint upgrade="customers" level={customerGenerationRate} />
                 {multiplier !== 1 && !canAffordCustomerRate && customerRateEffectiveMultiplier === 0 && (
                   <div className="text-yellow-400 text-xs mt-1">Max: 0 (need more coins)</div>
                 )}
@@ -537,6 +550,7 @@ export function UpgradePanel() {
                   cost={buyTimeMachineCost}
                   chronocoins={chronocoins}
                 />
+                <StationHint upgrade="machines" level={timeMachineCount} />
                 {multiplier !== 1 && !canAffordBuyTimeMachine && buyTimeMachineEffectiveMultiplier === 0 && (
                   <div className="text-yellow-400 text-xs mt-1">Max: 0 (need more coins)</div>
                 )}

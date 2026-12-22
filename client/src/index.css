@@ -75,6 +75,7 @@ canvas {
 
 .era-stage-in { animation: eraIn 0.35s ease-out; }
 .passenger { transition: opacity 300ms ease, transform 420ms ease; }
+.station-piece { animation: pieceIn 0.6s ease-out; }
 .passenger-bob { animation: passengerBob 1.5s ease-in-out infinite; }
 .time-machine { transition: transform 420ms cubic-bezier(0.5, 0, 0.3, 1), opacity 300ms ease; }
 .time-beam {
@@ -85,10 +86,11 @@ canvas {
   transition: opacity 260ms ease;
 }
 
+@keyframes pieceIn { from { opacity: 0; transform: translateY(8%); } }
 @keyframes eraIn { from { opacity: 0; } }
 @keyframes passengerBob { 50% { transform: translateY(-2.5%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .era-stage-in, .passenger-bob { animation: none; }
+  .era-stage-in, .station-piece, .passenger-bob { animation: none; }
   .passenger, .time-machine, .time-beam { transition: opacity 300ms ease; transform: none !important; }
 }

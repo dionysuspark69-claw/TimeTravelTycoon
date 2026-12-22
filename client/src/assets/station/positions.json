@@ -1,0 +1,47 @@
+{
+  "wood": {
+    "left": 8.96,
+    "top": 35.79,
+    "width": 65.89
+  },
+  "stone": {
+    "left": 1.82,
+    "top": 35.79,
+    "width": 88.8
+  },
+  "booth": {
+    "left": 8.91,
+    "top": 36.13,
+    "width": 8.96
+  },
+  "rope": {
+    "left": 18.54,
+    "top": 56.17,
+    "width": 22.34
+  },
+  "shelter": {
+    "left": 16.67,
+    "top": 33.18,
+    "width": 24.11
+  },
+  "sign": {
+    "left": 42.6,
+    "top": 20.39,
+    "width": 14.79
+  },
+  "arch": {
+    "left": 36.67,
+    "top": 14.27,
+    "width": 26.67
+  },
+  "gate2": {
+    "left": 62.14,
+    "top": 32.96,
+    "width": 10.42
+  },
+  "gate3": {
+    "left": 75.42,
+    "top": 32.96,
+    "width": 10.89
+  }
+}
