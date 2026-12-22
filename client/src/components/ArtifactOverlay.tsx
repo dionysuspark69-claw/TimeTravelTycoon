@@ -61,7 +61,7 @@ export function ArtifactOverlay() {
   const isComplete = progress >= 1;
 
   return (
-    <div className="absolute bottom-2 left-2 z-10" style={{ maxWidth: expanded ? "220px" : "auto" }}>
+    <div className="phone:hidden absolute bottom-24 left-3 z-20" style={{ maxWidth: expanded ? "220px" : "auto" }}>
 
       {/* Collapsed pill - always visible */}
       <button
