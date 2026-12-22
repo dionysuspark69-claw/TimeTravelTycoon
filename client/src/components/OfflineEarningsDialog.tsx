@@ -8,24 +8,19 @@ import { formatChronoValue } from "@/lib/utils";
 const AD_MS = 5000; // simulated rewarded-ad duration
 
 export function OfflineEarningsDialog() {
-  const [show, setShow] = useState(false);
-  const [earnings, setEarnings] = useState(0);
+  // Worked out by the game on load, on return to the tab and after an account sync.
+  const earnings = useIdleGame((s) => s._pendingOfflineEarnings);
   const [watchingAd, setWatchingAd] = useState(false);
   const [adFill, setAdFill] = useState(false);
   const adTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const offlineEarnings = useIdleGame.getState().calculateOfflineEarnings();
-    if (offlineEarnings > 0) {
-      setEarnings(offlineEarnings);
-      setShow(true);
-    }
+    useIdleGame.getState().calculateOfflineEarnings();
     return () => { if (adTimer.current) clearTimeout(adTimer.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleClaim = () => {
     useIdleGame.getState().claimOfflineEarnings();
-    setShow(false);
   };
 
   // Watch a (simulated) ad to claim 2×: grant the bonus, then the base claim.
@@ -37,12 +32,12 @@ export function OfflineEarningsDialog() {
       useIdleGame.getState().addChronocoins(earnings); // the bonus 1×
       useIdleGame.getState().claimOfflineEarnings();   // the base 1×
       setWatchingAd(false);
-      setShow(false);
+      setAdFill(false);
     }, AD_MS);
   };
 
   return (
-    <Dialog open={show} onOpenChange={(o) => { if (!watchingAd) setShow(o); }}>
+    <Dialog open={earnings > 0} onOpenChange={(o) => { if (!o && !watchingAd) handleClaim(); }}>
       <DialogContent className="bg-gradient-to-br from-gray-900 to-blue-900 border-cyan-500/50">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold text-cyan-400 flex items-center gap-2">

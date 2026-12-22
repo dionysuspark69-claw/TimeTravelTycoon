@@ -1,19 +1,26 @@
-import { useMissions } from "@/lib/stores/useMissions";
-import { useIdleGame } from "@/lib/stores/useIdleGame";
+import { useMissions, type MissionType } from "@/lib/stores/useMissions";
 import { Card } from "./ui/card";
 import { Progress } from "./ui/progress";
-import { CheckCircle2, Flame, TrendingUp, Zap } from "lucide-react";
-import { useEffect } from "react";
+import {
+  ArrowUpCircle, CheckCircle2, Coins, Flame, Gauge, Globe, Hand, MapPin, Rocket, Timer, TrendingUp, Users, Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { formatChronoValue } from "@/lib/utils";
 
+const ICONS: Record<MissionType, LucideIcon> = {
+  earn_coins: Coins,
+  complete_trips: Rocket,
+  hire_manager: Users,
+  use_boosts: Hand,
+  unlock_destination: Globe,
+  earn_in_time: Timer,
+  upgrade_machine: ArrowUpCircle,
+  reach_level: Gauge,
+  visit_destination: MapPin,
+};
+
 export function MissionsPanel() {
-  const { missions, initializeMissions, missionStreak, getStreakBonus, rerollsAvailable, rerollMission } = useMissions();
-  const { addChronocoins } = useIdleGame();
-  
-  useEffect(() => {
-    initializeMissions();
-  }, [initializeMissions]);
-  
+  const { missions, missionStreak, getStreakBonus, rerollsAvailable, rerollMission } = useMissions();
   const streakBonus = getStreakBonus();
   const hasActiveStreak = missionStreak > 0;
   const bonusPercent = Math.round(streakBonus.revenueBonus * 100);
@@ -59,6 +66,7 @@ export function MissionsPanel() {
       ) : (
         missions.map((mission) => {
           const progressPercent = (mission.progress / mission.target) * 100;
+          const Icon = ICONS[mission.type] ?? Rocket;
           const isComplete = mission.progress >= mission.target;
           
           return (
@@ -66,14 +74,15 @@ export function MissionsPanel() {
               key={mission.id}
               className={`bg-gray-900/50 border-cyan-500/30 p-3 transition-all ${
                 isComplete ? "border-green-500 bg-green-900/20" :
-                mission.icon === "⛓️" ? "border-yellow-500/60 bg-yellow-900/10" : ""
+                mission.isChain ? "border-yellow-500/60 bg-yellow-900/10" : ""
               }`}
             >
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2 flex-1">
-                  <span className="text-2xl">{mission.icon}</span>
+                  <Icon className="w-6 h-6 text-cyan-400 shrink-0" aria-hidden="true" />
                   <div>
                     <div className="text-white font-semibold">{mission.description}</div>
+                    {mission.isChain && <div className="text-yellow-400 text-xs font-semibold">Follow-up: 3x reward</div>}
                     <div className="text-gray-400 text-xs">
                       Progress: {formatChronoValue(mission.progress)} / {formatChronoValue(mission.target)}
                     </div>

@@ -228,6 +228,12 @@ describe("accounts", () => {
     googleStrategy._oauth2.getOAuthAccessToken = (_code: string, _params: any, done: any) => done(null, "token", "", {});
     googleStrategy.userProfile = (_token: string, done: any) => done(null, { id: "g3", displayName: "Oauth", emails: [] });
 
+    const unlucky = await start();
+    const accept = googleStrategy._oauth2.getOAuthAccessToken;
+    googleStrategy._oauth2.getOAuthAccessToken = (_code: string, _params: any, done: any) => done({ statusCode: 400, data: "{}" });
+    expect((await finish(unlucky.cookie, unlucky.state)).headers.get("location")).toBe("/?signin=failed");
+    googleStrategy._oauth2.getOAuthAccessToken = accept;
+
     const [mine, attacker] = [await start(), await start()];
     const forged = await finish(mine.cookie, attacker.state);
     const forgedCookie = forged.headers.get("set-cookie")?.split(";")[0] ?? mine.cookie;

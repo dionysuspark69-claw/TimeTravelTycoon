@@ -19,18 +19,13 @@ describe("audit fix verification", () => {
     g().upgradeVipChance(5);
     expect(g().vipChance).toBeGreaterThan(1);
 
-    // Pin Math.random low so every spawn with vipChance > 1 is deterministically
-    // VIP — isolates "the spawn gate passes again" from RNG variance. Entities
-    // board and leave the array fast, so track unique ids rather than snapshots.
+    // Random pinned low makes every passenger a VIP once VIPs are possible.
     const rnd = vi.spyOn(Math, "random").mockReturnValue(0.0001);
-    const seen = new Set<string>();
     let vipSeen = 0;
     try {
       for (let i = 0; i < 1000; i++) {
-        g().update(200, { customerRate: 1, speed: 0.5, revenue: 0.5 }, { hasVIP: false, hasSlipstream: false, hasTimeShare: false, hasTemporalBeacon: false });
-        for (const e of g().customerEntities as any[]) {
-          if (!seen.has(e.id)) { seen.add(e.id); if (e.isVIP) vipSeen++; }
-        }
+        g().update(200);
+        vipSeen = Math.max(vipSeen, g().processingVips);
       }
     } finally {
       rnd.mockRestore();

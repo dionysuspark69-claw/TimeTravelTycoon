@@ -104,8 +104,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get(
     "/auth/google/callback",
-    passport.authenticate("google", { failureRedirect: "/" }),
-    (req, res) => {
+    passport.authenticate("google", { failureRedirect: "/?signin=failed" }),
+    (req: Request, res: Response) => {
       console.log("🔑 OAuth callback - User authenticated:", req.user ? req.user.username : "NO USER");
       
       if (!req.user) {
@@ -114,9 +114,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Explicitly save session before redirecting to ensure it's persisted to PostgreSQL
-      req.session.save((err) => {
+      req.session.save((err: unknown) => {
         if (err) {
-          console.error("✗ Session save error:", err, err.stack);
+          console.error("✗ Session save error:", err);
           return res.status(500).send("Authentication failed: Could not save session");
         }
         
@@ -129,6 +129,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log("✓ Session saved successfully, redirecting to game");
         res.redirect("/");
       });
+    },
+    // Google or the database failed: go back to the game instead of showing raw JSON.
+    (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      console.error("Google sign-in failed:", err);
+      res.redirect("/?signin=failed");
     }
   );
 

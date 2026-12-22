@@ -3,11 +3,15 @@ import { subscribeWithSelector, persist } from "zustand/middleware";
 import { useArtifacts } from "./useArtifacts";
 import { useAchievements } from "./useAchievements";
 import { useAudio } from "./useAudio";
-import { useChronoMeter } from "./useChronoMeter";
+import { useMissions } from "./useMissions";
+import { useManagers } from "./useManagers";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { toast } from "sonner";
 import { getPrestigeRequirements, getPrestigePoints } from "../utils";
+import { useSettings } from "./useSettings";
 import { validateAndSanitizeGameState } from "../savevalidation";
+import { getTripParams } from "../tripParams";
+import { estimateIncome, stepTrips } from "../tripSimulation";
 
 export interface TimePeriod {
   id: string;
@@ -787,7 +791,7 @@ export interface CustomerEntity {
   assignedMachineIndex?: number;
 }
 
-interface IdleGameState {
+export interface IdleGameState {
   chronocoins: number;
   totalEarned: number;
   
@@ -811,6 +815,7 @@ interface IdleGameState {
   customerGenerationRate: number;
   waitingCustomers: number;
   processingCustomers: number;
+  processingVips: number;
   totalCustomersServed: number;
   totalTripsCompleted: number;
   tripEndTime: number | null;
@@ -825,7 +830,6 @@ interface IdleGameState {
   
   lastUpdateTime: number;
   lastPlayTime: number;
-  lastTemporalBeaconTime: number;
   
   tutorialShown: boolean;
   setTutorialShown: () => void;
@@ -834,8 +838,11 @@ interface IdleGameState {
   setPrestigeTutorialShown: () => void;
   
   coinsPerSecond: number;
-  lastClickBoostTime?: number;
   _pendingOfflineEarnings: number;
+  // Seconds behind the income average, trips made back to back, and when each wave perk is due.
+  _incomeAge: number;
+  _consecutiveTrips: number;
+  _nextWaves: Record<string, number>;
   
   addChronocoins: (amount: number) => void;
   spendChronocoins: (amount: number) => boolean;
@@ -852,19 +859,17 @@ interface IdleGameState {
   unlockDestination: (destinationId: string) => boolean;
   setDestination: (destinationId: string) => void;
   
-  clickBoost: () => void;
   
   prestige: () => void;
   
+  // Average income without events, boosts or streaks.
+  getSteadyIncome: () => number;
   calculateOfflineEarnings: () => number;
   claimOfflineEarnings: () => void;
   
-  spawnCustomerEntity: (isVIP?: boolean) => void;
-  updateCustomerStates: () => void;
   markEntityReachedTarget: (entityId: string) => void;
-  boardCustomers: (count: number) => void;
   
-  update: (deltaTime: number, managerBonuses?: {customerRate: number, speed: number, revenue: number}, managerPerks?: {hasVIP: boolean, hasSlipstream: boolean, hasTimeShare: boolean, hasTemporalBeacon: boolean}) => void;
+  update: (deltaTime: number) => void;
   
   getTimeMachineUpgradeCost: (quantity?: number) => number;
   getCapacityUpgradeCost: (quantity?: number) => number;
@@ -890,7 +895,8 @@ interface IdleGameState {
   upgradeAutoDispatch: (qty?: number) => boolean;
   upgradeEraExpertise: (qty?: number) => boolean;
   
-  getRevenueMultiplier: (managerBonus?: number) => number;
+  getRevenueMultiplier: (managerBonus?: number, chronoBonus?: number) => number;
+  getEraCustomerMultiplier: () => number;
   getSpeedMultiplier: (managerBonus?: number) => number;
 
   getCurrentFare: () => number;
@@ -937,6 +943,65 @@ const DISCOVERY_MESSAGES: Record<string, string> = {
   smart_fabric: "Torn from a passenger's self-repairing jacket!",
 };
 
+function rollForArtifact(era: string) {
+  const artifacts = useArtifacts.getState();
+  const found = artifacts.checkForArtifactDrop(era);
+  if (!found) return;
+  const isNew = !artifacts.hasArtifact(found.id);
+  artifacts.discoverArtifact(found.id);
+  if (!isNew) return;
+  const message = DISCOVERY_MESSAGES[found.id] || "Your passenger accidentally left it behind!";
+  toast.success("Artifact Discovered!", {
+    description: `${RARITY_COLORS[found.rarity] ?? ""} ${found.name} - ${message}`,
+    duration: 5000,
+  });
+}
+
+// Avatars only exist in the 3D view. They illustrate the counts, up to a limit;
+// nothing in the economy depends on them.
+const NO_AVATARS: CustomerEntity[] = [];
+const MAX_QUEUE_AVATARS = 30;
+const MAX_RIDER_AVATARS = 15;
+let nextAvatarId = 0;
+
+function updateAvatars(current: CustomerEntity[], waiting: number, riding: number, machines: number, now: number): CustomerEntity[] {
+  const age = (e: CustomerEntity) => now - e.stateChangedTime;
+  const to = (e: CustomerEntity, state: CustomerState, extra: Partial<CustomerEntity> = {}) =>
+    ({ ...e, ...extra, state, stateChangedTime: now });
+
+  let queueIndex = 0;
+  let riders = 0;
+  const riderTarget = Math.min(MAX_RIDER_AVATARS, riding);
+  const next: CustomerEntity[] = [];
+  for (let e of current) {
+    if (e.state === "boarding" && age(e) > 500) e = to(e, "traveling");
+    if (e.state === "boarding" || e.state === "traveling") {
+      if (riders++ < riderTarget) next.push(e);
+      continue;
+    }
+    if (riders < riderTarget && e.state === "waiting") {
+      next.push(to(e, "boarding", { assignedMachineIndex: riders++ % machines }));
+      continue;
+    }
+    const slot = queueIndex++;
+    if (e.state === "spawning" && age(e) > 100) {
+      e = to(e, "approaching", { targetPosition: [-6 + Math.floor(slot / 5) * 0.8, 0, -2 + (slot % 5) * 0.6] });
+    } else if (e.state === "approaching" && (e.hasReachedTarget || age(e) > 5000)) {
+      e = to(e, "waiting");
+    }
+    next.push(e);
+  }
+  for (let missing = Math.min(MAX_QUEUE_AVATARS, Math.floor(waiting)) - queueIndex; missing > 0; missing--) {
+    const id = nextAvatarId++;
+    next.push({
+      id: `customer-${id}`, state: "spawning", spawnTime: now, stateChangedTime: now,
+      colorIndex: id % 5, hasReachedTarget: false, isVIP: false,
+    });
+  }
+  const unchanged = next.length === current.length && next.every((e, i) => e === current[i]);
+  return unchanged ? current : next;
+}
+
 export const useIdleGame = create<IdleGameState>()(
   persist(
   subscribeWithSelector((set, get) => ({
@@ -963,6 +1028,7 @@ export const useIdleGame = create<IdleGameState>()(
     customerGenerationRate: 1,
     waitingCustomers: 0,
     processingCustomers: 0,
+    processingVips: 0,
     totalCustomersServed: 0,
     totalTripsCompleted: 0,
     tripEndTime: null,
@@ -977,7 +1043,9 @@ export const useIdleGame = create<IdleGameState>()(
     
     lastUpdateTime: Date.now(),
     lastPlayTime: Date.now(),
-    lastTemporalBeaconTime: 0,
+    _incomeAge: 0,
+    _consecutiveTrips: 0,
+    _nextWaves: {},
     
     tutorialShown: false,
     setTutorialShown: () => set({ tutorialShown: true }),
@@ -986,7 +1054,6 @@ export const useIdleGame = create<IdleGameState>()(
     setPrestigeTutorialShown: () => set({ prestigeTutorialShown: true }),
     
     coinsPerSecond: 0,
-    lastClickBoostTime: undefined,
     _pendingOfflineEarnings: 0,
     
     addChronocoins: (amount) => {
@@ -1007,8 +1074,7 @@ export const useIdleGame = create<IdleGameState>()(
     
     calculateBulkCost: (baseCost: number, multiplier: number, currentLevel: number, quantity: number) => {
       if (quantity === 1) {
-        const result = Math.floor(baseCost * Math.pow(multiplier, currentLevel - 1));
-        return Math.min(result, Number.MAX_SAFE_INTEGER);
+        return Math.floor(baseCost * Math.pow(multiplier, currentLevel - 1));
       }
       const firstCost = baseCost * Math.pow(multiplier, currentLevel - 1);
       // Guard the geometric-series denominator: multiplier === 1 would divide
@@ -1016,7 +1082,7 @@ export const useIdleGame = create<IdleGameState>()(
       const sum = Math.abs(multiplier - 1) < 1e-9
         ? firstCost * quantity
         : firstCost * (Math.pow(multiplier, quantity) - 1) / (multiplier - 1);
-      return Math.min(Math.round(sum), Number.MAX_SAFE_INTEGER);
+      return Math.round(sum);
     },
     
     computeMaxAffordable: (baseCost: number, multiplier: number, currentLevel: number, availableFunds: number) => {
@@ -1269,14 +1335,6 @@ export const useIdleGame = create<IdleGameState>()(
       }
     },
     
-    clickBoost: () => {
-      const state = get();
-      const fare = state.getCurrentFare();
-      const clickRevenue = fare * 5;
-      state.addChronocoins(clickRevenue);
-      set({ lastClickBoostTime: Date.now() });
-    },
-    
     prestige: () => {
       const state = get();
       const { earnReq, levelReq, countReq } = getPrestigeRequirements(state.prestigeLevel);
@@ -1314,47 +1372,35 @@ export const useIdleGame = create<IdleGameState>()(
         turnaroundTime: 1,
         autoDispatch: 1,
         coinsPerSecond: 0,
+        _incomeAge: 0,
+        _consecutiveTrips: 0,
+        _nextWaves: {},
         _pendingOfflineEarnings: 0,
         waitingCustomers: 0,
         processingCustomers: 0,
+        processingVips: 0,
         tripEndTime: null,
         customerEntities: [],
-        nextCustomerId: 0,
-        lastTemporalBeaconTime: 0,
-        lastClickBoostTime: undefined,
         unlockedDestinations: [startId],
         currentDestination: startId,
         lastPlayTime: Date.now(),
       });
+      useMissions.getState().restartMissions();
     },
     
+    getSteadyIncome: () => estimateIncome(getTripParams(get(), { temporary: false })).perSec,
+
     calculateOfflineEarnings: () => {
       const state = get();
       if (state._pendingOfflineEarnings > 0) return state._pendingOfflineEarnings;
 
-      const now = Date.now();
-      const timeAway = now - state.lastPlayTime;
-      const minutesAway = timeAway / 1000 / 60;
+      const minutesAway = (Date.now() - state.lastPlayTime) / 60_000;
+      if (minutesAway < 1) return 0; // includes a clock that has been set back
 
-      if (minutesAway < 1) return 0;
-
-      // Hard cap: max 48 h regardless of system clock manipulation
-      const infraCap = 240 + (Math.max(1, state.offlineInfra) - 1) * 60;
-      const maxMinutes = Math.min(minutesAway, Math.min(infraCap, 2880));
-
-      // Fall back to a fare-based estimate when coinsPerSecond hasn't been set yet
-      // (new accounts or post-prestige sessions that logged off before the first trip)
-      let savedCps = state.coinsPerSecond;
-      if (!savedCps || savedCps <= 0) {
-        const dest = TIME_PERIODS.find(d => d.id === state.currentDestination);
-        const fare = dest ? Math.floor(dest.baseFare * state.timeMachineLevel) : 10;
-        const capacity = Math.max(1, state.timeMachineCapacity * state.timeMachineCount);
-        const travelSec = Math.max(0.5, 3 / Math.max(0.1, state.timeMachineSpeed));
-        savedCps = (fare * capacity) / travelSec;
-      }
-
-      const revenueMultiplier = 1 + (state.prestigePoints * 0.1);
-      const earnings = Math.floor(savedCps * 60 * maxMinutes * revenueMultiplier * usePrestigePerks.getState().getPerkValue("offline_efficiency"));
+      const capMinutes = Math.min(2880, 240 + (Math.max(1, state.offlineInfra) - 1) * 60);
+      const perSec = state.getSteadyIncome(); // already includes prestige
+      const efficiency = usePrestigePerks.getState().getPerkValue("offline_efficiency");
+      const earnings = Math.floor(perSec * 60 * Math.min(minutesAway, capMinutes) * efficiency);
 
       if (earnings > 0) set({ _pendingOfflineEarnings: earnings });
       return earnings;
@@ -1370,78 +1416,6 @@ export const useIdleGame = create<IdleGameState>()(
       set({ lastPlayTime: Date.now(), _pendingOfflineEarnings: 0 });
     },
     
-    spawnCustomerEntity: (isVIP = false) => {
-      const state = get();
-      const id = `customer-${state.nextCustomerId}`;
-      const colorIndex = state.nextCustomerId % 5;
-      const now = Date.now();
-      
-      const newEntity: CustomerEntity = {
-        id,
-        state: "spawning",
-        spawnTime: now,
-        stateChangedTime: now,
-        colorIndex,
-        hasReachedTarget: false,
-        isVIP
-      };
-      
-      set({
-        customerEntities: [...state.customerEntities, newEntity],
-        nextCustomerId: state.nextCustomerId + 1
-      });
-    },
-    
-    updateCustomerStates: () => {
-      const state = get();
-      const now = Date.now();
-      
-      const waitingAndApproachingCount = state.customerEntities.filter(
-        e => e.state === "waiting" || e.state === "approaching"
-      ).length;
-      
-      let runningQueueCount = 0;
-      const updatedEntities = state.customerEntities.map((entity) => {
-        if (entity.state === "waiting" || entity.state === "approaching") {
-          runningQueueCount++;
-        }
-        if (entity.state === "spawning" && now - entity.stateChangedTime > 100) {
-          const queueIndex = runningQueueCount;
-          runningQueueCount++;
-
-          const QUEUE_START: [number, number, number] = [-6, 0, -2];
-          const queuePos: [number, number, number] = [
-            QUEUE_START[0] + Math.floor(queueIndex / 5) * 0.8,
-            QUEUE_START[1],
-            QUEUE_START[2] + (queueIndex % 5) * 0.6
-          ];
-
-          return {
-            ...entity,
-            state: "approaching" as CustomerState,
-            stateChangedTime: now,
-            targetPosition: queuePos
-          };
-        }
-        if (entity.state === "approaching" && entity.hasReachedTarget) {
-          return { ...entity, state: "waiting" as CustomerState, stateChangedTime: now };
-        }
-        if (entity.state === "approaching" && now - entity.stateChangedTime > 5000) {
-          return { ...entity, state: "waiting" as CustomerState, stateChangedTime: now };
-        }
-        return entity;
-      });
-      
-      const hasChanges = updatedEntities.some((entity, index) => 
-        entity.state !== state.customerEntities[index]?.state ||
-        entity.targetPosition !== state.customerEntities[index]?.targetPosition
-      );
-      
-      if (hasChanges) {
-        set({ customerEntities: updatedEntities });
-      }
-    },
-    
     markEntityReachedTarget: (entityId: string) => {
       const state = get();
       const updatedEntities = state.customerEntities.map(entity => {
@@ -1454,46 +1428,7 @@ export const useIdleGame = create<IdleGameState>()(
       set({ customerEntities: updatedEntities });
     },
     
-    boardCustomers: (count) => {
-      const state = get();
-      const now = Date.now();
-      
-      useAudio.getState().playBoarding();
-      
-      const waitingEntities = state.customerEntities.filter(
-        e => e.state === "waiting"
-      ).slice(0, count);
-      
-      const updatedEntities = state.customerEntities.map((entity, idx) => {
-        const waitingIndex = waitingEntities.findIndex(e => e.id === entity.id);
-        if (waitingIndex >= 0) {
-          const machineIndex = waitingIndex % state.timeMachineCount;
-          return { 
-            ...entity, 
-            state: "boarding" as CustomerState, 
-            stateChangedTime: now,
-            assignedMachineIndex: machineIndex
-          };
-        }
-        return entity;
-      });
-      
-      set({ customerEntities: updatedEntities });
-      
-      setTimeout(() => {
-        const currentState = get();
-        const travelingEntities = currentState.customerEntities.map(entity => {
-          if (waitingEntities.find(e => e.id === entity.id) && entity.state === "boarding") {
-            return { ...entity, state: "traveling" as CustomerState, stateChangedTime: Date.now() };
-          }
-          return entity;
-        });
-        
-        set({ customerEntities: travelingEntities });
-      }, 500);
-    },
-    
-    getRevenueMultiplier: (managerBonus = 0) => {
+    getRevenueMultiplier: (managerBonus = 0, chronoBonus = 0) => {
       const state = get();
       const destination = TIME_PERIODS.find(d => d.id === state.currentDestination);
       const destinationMod = destination?.revenueModifier || 1.0;
@@ -1501,7 +1436,6 @@ export const useIdleGame = create<IdleGameState>()(
       const artifactsStore = useArtifacts.getState();
       const artifactBonus = artifactsStore.getDestinationRevenueBonus(state.currentDestination);
       
-      const chronoBonus = useChronoMeter.getState().getBonus();
       let multiplier = (1 + (state.prestigePoints * 0.1) + managerBonus + artifactBonus + chronoBonus) * destinationMod;
       
       const dest = TIME_PERIODS.find(d => d.id === state.currentDestination);
@@ -1536,155 +1470,74 @@ export const useIdleGame = create<IdleGameState>()(
       const destination = TIME_PERIODS.find(d => d.id === state.currentDestination);
       if (!destination) return 10;
       
-      return Math.floor(destination.baseFare * state.timeMachineLevel);
+      return Math.floor(destination.baseFare * state.timeMachineLevel * usePrestigePerks.getState().getPerkValue("destination_fares"));
+    },
+
+    getEraCustomerMultiplier: () => {
+      const era = TIME_PERIODS.find(d => d.id === get().currentDestination);
+      // Busy Hub trait: an extra 25% on top of the era's own rate
+      return (era?.customerGenModifier || 1) * (era?.specialTrait?.id === "busy_hub" ? 1.25 : 1);
     },
     
-    update: (deltaTime, managerBonuses, managerPerks) => {
+    update: (deltaTime) => {
       const state = get();
       const now = Date.now();
-      
-      const bonuses = managerBonuses || {customerRate: 0, speed: 0, revenue: 0};
-      const perks = managerPerks || {hasVIP: false, hasSlipstream: false, hasTimeShare: false, hasTemporalBeacon: false};
-      
-      if (perks.hasTemporalBeacon && now - state.lastTemporalBeaconTime >= 60000) {
-        set({ lastTemporalBeaconTime: now });
-      }
-      
-      const destination = TIME_PERIODS.find(d => d.id === state.currentDestination);
-      const destinationCustomerMod = destination?.customerGenModifier || 1.0;
-      
-      let customerGenRate = state.customerGenerationRate * 0.5 * (1 + bonuses.customerRate) * destinationCustomerMod;
-      // Busy Hub trait: additional +25% customer rate
-      if (destination?.specialTrait?.id === "busy_hub") {
-        customerGenRate *= 1.25;
-      }
-      
-      if (perks.hasTemporalBeacon && now - state.lastTemporalBeaconTime < 1000) {
-        customerGenRate *= 2;
-      }
-      
-      const newCustomers = customerGenRate * (deltaTime / 1000);
-      
-      const safeSpeed = Math.max(0.01, state.timeMachineSpeed * state.getSpeedMultiplier(bonuses.speed));
-      const travelTime = 3000 / safeSpeed;
-      const capacity = state.timeMachineCapacity * state.timeMachineCount;
-      
-      let waitingCustomers = state.waitingCustomers + newCustomers;
-      
-      const queueEntitiesCount = state.customerEntities.filter(
-        e => e.state === "approaching" || e.state === "waiting"
-      ).length;
-      
-      const maxQueue = 25 + state.queueSize * 10;
-      const targetEntityCount = Math.min(Math.floor(waitingCustomers), maxQueue);
-      const entitiesToSpawn = Math.max(0, targetEntityCount - queueEntitiesCount);
-      
-      if (entitiesToSpawn > 0 && state.customerEntities.length < maxQueue) {
-        const batchCount = Math.min(entitiesToSpawn, maxQueue - state.customerEntities.length);
-        const newEntities: CustomerEntity[] = [];
-        let nextId = state.nextCustomerId;
-        for (let i = 0; i < batchCount; i++) {
-          const id = `customer-${nextId}`;
-          const colorIndex = nextId % 5;
-          // VIP rate: 1% base + 1% per level above 1, capped at 20% (level 20)
-          const vipRate = Math.min(0.20, Math.max(0.01, 0.01 + (state.vipChance - 1) * 0.01));
-          const isVIP = (perks.hasVIP || state.vipChance > 1) && Math.random() < vipRate;
-          newEntities.push({
-            id,
-            state: "spawning",
-            spawnTime: now,
-            stateChangedTime: now,
-            colorIndex,
-            hasReachedTarget: false,
-            isVIP
-          });
-          nextId++;
+      const params = getTripParams(state);
+
+      // Perks that send a group of customers at intervals
+      let waiting = state.waitingCustomers;
+      const nextWaves = { ...state._nextWaves };
+      for (const wave of params.waves) {
+        if (nextWaves[wave.id] === undefined) nextWaves[wave.id] = now + wave.everyMs;
+        if (now >= nextWaves[wave.id]) {
+          waiting = Math.max(waiting, Math.min(params.maxQueue, waiting + wave.count));
+          nextWaves[wave.id] = now + wave.everyMs;
         }
-        set((s) => ({
-          customerEntities: [...s.customerEntities, ...newEntities],
-          nextCustomerId: nextId,
-        }));
       }
-      
-      state.updateCustomerStates();
-      
-      if (state.tripEndTime !== null && now >= state.tripEndTime) {
-        const fare = state.getCurrentFare();
-        const travelingCustomers = state.customerEntities.filter(e => e.state === "traveling");
-        const vipCount = travelingCustomers.filter(c => c.isVIP).length;
-        const normalCount = travelingCustomers.length - vipCount;
-        
-        let baseRevenue = fare * normalCount;
-        const vipRevenue = fare * 100 * vipCount;
-        baseRevenue += vipRevenue;
-        
-        const timeShareMultiplier = perks.hasTimeShare && Math.random() < 0.05 ? 3 : 1;
-        const revenue = baseRevenue * timeShareMultiplier * state.getRevenueMultiplier(bonuses.revenue);
-        
-        state.addChronocoins(revenue);
-        
-        const coinsPerSec = revenue / (travelTime / 1000);
-        if (Number.isFinite(coinsPerSec) && coinsPerSec > 0) {
-          set({ coinsPerSecond: coinsPerSec });
-        }
-        
-        const artifactsStore = useArtifacts.getState();
-        const droppedArtifact = artifactsStore.checkForArtifactDrop(state.currentDestination);
-        if (droppedArtifact) {
-          const isFirstDiscovery = !artifactsStore.hasArtifact(droppedArtifact.id);
-          artifactsStore.discoverArtifact(droppedArtifact.id);
-          
-          const discoveryMsg = DISCOVERY_MESSAGES[droppedArtifact.id] || "Your passenger accidentally left it behind!";
-          
-          if (isFirstDiscovery) {
-            toast.success(`Artifact Discovered!`, {
-              description: `${RARITY_COLORS[droppedArtifact.rarity] ?? ""} ${droppedArtifact.name} - ${discoveryMsg}`,
-              duration: 5000
-            });
-          }
-        }
-        
-        const travelingEntities = state.customerEntities.filter(e => e.state !== "traveling");
-        const servedThisTrip = travelingCustomers.length; // use fresh count, not stale state.processingCustomers
-        
-        useAudio.getState().playTimeTravel();
-        
-        set({
-          processingCustomers: 0,
-          tripEndTime: null,
-          totalCustomersServed: state.totalCustomersServed + servedThisTrip,
-          totalTripsCompleted: state.totalTripsCompleted + 1,
-          customerEntities: travelingEntities,
-          waitingCustomers: Math.max(0, waitingCustomers),
-          lastUpdateTime: now
-        });
-        // Trip just ended - skip dispatch this frame to avoid same-frame race
-        // Still need to write waitingCustomers (already done above), so just return here
-        return;
-      }
-      
-      // Auto-dispatch: reduce wait requirement, always dispatch at least 1 whole customer
-      const dispatchThreshold = Math.max(1, Math.ceil(1 - (state.autoDispatch - 1) * 0.15));
-      if (state.processingCustomers === 0 && Math.floor(waitingCustomers) >= dispatchThreshold) {
-        const canProcess = Math.max(1, Math.min(Math.floor(waitingCustomers), capacity));
-        waitingCustomers = Math.max(0, waitingCustomers - canProcess); // guard against negative
-        
-        const boardingDelay = Math.max(50, 500 - (state.boardingSpeed - 1) * 40);
-        state.boardCustomers(canProcess);
-        
-        const slipstreamChance = perks.hasSlipstream && Math.random() < 0.5;
-        const actualTravelTime = slipstreamChance ? 0 : travelTime;
-        
-        set({
-          processingCustomers: canProcess,
-          tripEndTime: now + actualTravelTime + boardingDelay
-        });
-      }
-      
+
+      const trip = stepTrips({
+        waiting,
+        riders: state.processingCustomers,
+        vips: state.processingVips,
+        tripEndTime: state.tripEndTime,
+        consecutive: state._consecutiveTrips,
+        trips: state.totalTripsCompleted,
+      }, params, deltaTime, now);
+
+      // Rolling averages. Early on, average over the whole session so far.
+      const seconds = deltaTime / 1000;
+      const age = state._incomeAge + seconds;
+      const blend = (average: number, value: number, overSeconds: number) =>
+        average + (value - average) * Math.max(1 - Math.exp(-seconds / overSeconds), age > 0 ? seconds / age : 0);
+      const perSec = seconds > 0 ? trip.earned / seconds : 0;
+
       set({
-        waitingCustomers: waitingCustomers,
-        lastUpdateTime: now
+        chronocoins: state.chronocoins + trip.earned,
+        totalEarned: state.totalEarned + trip.earned,
+        waitingCustomers: trip.waiting,
+        processingCustomers: trip.riders,
+        processingVips: trip.vips,
+        tripEndTime: trip.tripEndTime,
+        totalTripsCompleted: trip.trips,
+        totalCustomersServed: state.totalCustomersServed + trip.served,
+        coinsPerSecond: seconds > 0 ? blend(state.coinsPerSecond, perSec, 20) : state.coinsPerSecond,
+        customerEntities: useSettings.getState().use2DMode
+          ? NO_AVATARS
+          : updateAvatars(state.customerEntities, trip.waiting, trip.riders, state.timeMachineCount, now),
+        lastUpdateTime: now,
+        // Time away is measured from here, so leave it while time away is unclaimed.
+        lastPlayTime: state._pendingOfflineEarnings > 0 ? state.lastPlayTime : now,
+        _incomeAge: age,
+        _consecutiveTrips: trip.consecutive,
+        _nextWaves: nextWaves,
       });
+
+      const hundreds = Math.floor(trip.trips / 100) - Math.floor(state.totalTripsCompleted / 100);
+      if (hundreds > 0) useManagers.getState().addCompoundInterest(hundreds);
+
+      if (state.tripEndTime === null && trip.tripEndTime !== null) useAudio.getState().playBoarding();
+      if (trip.tripsCompleted > 0) useAudio.getState().playTimeTravel();
+      for (let i = 0; i < trip.tripsCompleted; i++) rollForArtifact(state.currentDestination);
     }
   })),
   {
@@ -1706,6 +1559,8 @@ export const useIdleGame = create<IdleGameState>()(
       return {
         ...current,
         ...safe,
+        // Carry on from the saved average instead of restarting it at zero.
+        _incomeAge: safe.coinsPerSecond > 0 ? 60 : 0,
         tutorialShown: persisted.tutorialShown === true,
         prestigeTutorialShown: persisted.prestigeTutorialShown === true,
       };

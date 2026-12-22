@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector, persist } from "zustand/middleware";
+import { usePrestigePerks } from "./usePrestigePerks";
 import { useManagerPerks, MANAGER_PERK_BRANCHES } from "./useManagerPerks";
 
 export interface ManagerPerk {
@@ -36,13 +37,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Temporal Beacon",
-        description: "Every 60 seconds, a wave of 2x customers instantly appears",
+        description: "Extra waves of customers: +20% customer rate",
         type: "passive"
       },
       {
         level: 25,
         name: "VIP Clients",
-        description: "1% chance for any customer to be a VIP who pays 100x ChronoCoins",
+        description: "Doubles your VIP chance (up to 20%). VIPs pay 100x",
         type: "passive"
       }
     ]
@@ -60,7 +61,7 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Slipstream",
-        description: "50% chance after a trip to instantly return (0 travel time back)",
+        description: "50% of trips are instant",
         type: "passive"
       },
       {
@@ -84,7 +85,7 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Compound Interest",
-        description: "For every 100 trips, base revenue permanently increases by 1%",
+        description: "Every 100 trips permanently adds 1% revenue",
         type: "passive"
       },
       {
@@ -108,7 +109,7 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Multi-Timeline Recruitment",
-        description: "Customers arrive in groups of 3 instead of 1",
+        description: "Each machine carries 1 extra passenger",
         type: "passive"
       },
       {
@@ -132,14 +133,14 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Emergency Repairs",
-        description: "25% of trips complete 2x faster due to optimized machinery",
+        description: "25% of trips are 2x faster",
         type: "passive"
       },
       {
         level: 25,
         name: "Temporal Shortcut",
-        description: "Active ability: Next 20 trips are instant (8min cooldown)",
-        type: "active"
+        description: "10% of trips are instant",
+        type: "passive"
       }
     ]
   },
@@ -156,13 +157,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Viral Campaign",
-        description: "Every customer has a 20% chance to bring a friend",
+        description: "Word spreads: +20% customer rate",
         type: "passive"
       },
       {
         level: 25,
         name: "Celebrity Endorsement",
-        description: "Historical figures boost customer rate by 50% permanently",
+        description: "Historical figures add 50% to customer rate",
         type: "passive"
       }
     ]
@@ -180,13 +181,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Paradox Prevention",
-        description: "Eliminates 30% of random travel delays",
+        description: "Fewer delays: +10% trip speed",
         type: "passive"
       },
       {
         level: 25,
         name: "Reality Anchor",
-        description: "All trips ignore time paradoxes, maintaining constant maximum speed",
+        description: "Paradox-proof travel: +25% trip speed",
         type: "passive"
       }
     ]
@@ -204,13 +205,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Interest Accrual",
-        description: "Every trip earns an additional 15% based on current coin total",
+        description: "+15% revenue",
         type: "passive"
       },
       {
         level: 25,
         name: "Future Dividends",
-        description: "10% chance any trip pays out 5x revenue from future investments",
+        description: "10% of trips pay 5x",
         type: "passive"
       }
     ]
@@ -228,13 +229,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Dimensional Portal",
-        description: "Opens a portal every 90 seconds bringing 5 extra-dimensional customers",
+        description: "5 extra customers arrive every 90 seconds",
         type: "passive"
       },
       {
         level: 25,
         name: "Multiverse Access",
-        description: "Customer rate permanently increases by 100%",
+        description: "+100% customer rate",
         type: "passive"
       }
     ]
@@ -252,14 +253,14 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Wormhole Network",
-        description: "40% of trips use wormholes and complete 3x faster",
+        description: "40% of trips are 3x faster",
         type: "passive"
       },
       {
         level: 25,
         name: "Stable Wormhole",
-        description: "Active ability: All trips take 0.1 seconds for 15s (10min cooldown)",
-        type: "active"
+        description: "+40% trip speed",
+        type: "passive"
       }
     ]
   },
@@ -276,13 +277,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Dynamic Pricing",
-        description: "Revenue increases by 1% for every 10 consecutive trips",
+        description: "+1% revenue per 10 trips this run (up to +25%)",
         type: "passive"
       },
       {
         level: 25,
         name: "Market Manipulation",
-        description: "Can predict future prices, base revenue permanently increases by 75%",
+        description: "+75% revenue",
         type: "passive"
       }
     ]
@@ -300,14 +301,14 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Trending Timeline",
-        description: "Every 2 minutes, gain customers equal to 10% of total trips completed",
+        description: "25 extra customers arrive every 2 minutes",
         type: "passive"
       },
       {
         level: 25,
         name: "Viral Moment",
-        description: "Active ability: Instantly gain 200 customers (12min cooldown)",
-        type: "active"
+        description: "200 extra customers arrive every 12 minutes, up to your queue limit",
+        type: "passive"
       }
     ]
   },
@@ -324,13 +325,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Quantum Tunneling",
-        description: "20% of trips phase through time barriers instantly",
+        description: "20% of trips are instant",
         type: "passive"
       },
       {
         level: 25,
         name: "Superposition Travel",
-        description: "Time machine exists in multiple states, all trips 50% faster permanently",
+        description: "+50% trip speed",
         type: "passive"
       }
     ]
@@ -348,13 +349,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Insider Trading",
-        description: "Knowing the future, revenue increases by 25% permanently",
+        description: "+25% revenue",
         type: "passive"
       },
       {
         level: 25,
         name: "Cryptocurrency Boom",
-        description: "15% chance any trip discovers a crypto jackpot worth 10x revenue",
+        description: "15% of trips pay 10x",
         type: "passive"
       }
     ]
@@ -372,13 +373,13 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 10,
         name: "Long-Term Portfolio",
-        description: "Each trip adds 0.5% to a growing revenue multiplier (stacks infinitely)",
+        description: "+0.5% revenue per trip this run (up to +100%)",
         type: "passive"
       },
       {
         level: 25,
         name: "Historical Monopoly",
-        description: "Owning key historical businesses doubles all revenue permanently",
+        description: "+100% revenue",
         type: "passive"
       }
     ]
@@ -388,7 +389,6 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
 interface ManagerState {
   managers: Record<string, number>;
   
-  temporalBeaconLastTrigger: number;
   overclockActive: boolean;
   overclockEndsAt: number;
   overclockCooldownEndsAt: number;
@@ -405,7 +405,8 @@ interface ManagerState {
   
   triggerOverclock: () => boolean;
   updatePerkTimers: (deltaTime: number) => void;
-  incrementCompoundInterest: () => void;
+  // One step per 100 trips.
+  addCompoundInterest: (steps: number) => void;
   
   getCustomerRateBonus: () => number;
   getSpeedBonus: () => number;
@@ -417,7 +418,6 @@ export const useManagers = create<ManagerState>()(
   subscribeWithSelector((set, get) => ({
     managers: {},
     
-    temporalBeaconLastTrigger: 0,
     overclockActive: false,
     overclockEndsAt: 0,
     overclockCooldownEndsAt: 0,
@@ -432,7 +432,7 @@ export const useManagers = create<ManagerState>()(
       if (!manager) return 0;
       
       const currentLevel = get().getManagerLevel(managerId);
-      return Math.floor(manager.baseCost * Math.pow(1.5, currentLevel));
+      return Math.floor(manager.baseCost * Math.pow(1.5, currentLevel) * usePrestigePerks.getState().getPerkValue("manager_xp"));
     },
     
     upgradeManager: (managerId, currentCoins, spendCoins) => {
@@ -541,9 +541,10 @@ export const useManagers = create<ManagerState>()(
       }
     },
     
-    incrementCompoundInterest: () => {
+    addCompoundInterest: (steps) => {
+      if (!get().hasPerk("accountant", 10)) return;
       set((state) => ({
-        compoundInterestBonus: state.compoundInterestBonus + 0.01
+        compoundInterestBonus: state.compoundInterestBonus + steps * 0.01
       }));
     },
     
@@ -557,11 +558,6 @@ export const useManagers = create<ManagerState>()(
           bonus += level * manager.bonusPerLevel;
         }
       });
-
-      // recruiter_bulk: +15% customer gen (effective capacity bonus)
-      if (useManagerPerks.getState().hasPerkId("recruiter_bulk")) bonus += 0.15;
-      // tlo_efficiency: queue fills 30% faster
-      if (useManagerPerks.getState().hasPerkId("tlo_efficiency")) bonus += 0.30;
       
       return bonus;
     },
@@ -576,9 +572,6 @@ export const useManagers = create<ManagerState>()(
           bonus += level * manager.bonusPerLevel;
         }
       });
-
-      // tech_precision: +20% permanent speed
-      if (useManagerPerks.getState().hasPerkId("tech_precision")) bonus += 0.20;
       
       return bonus;
     },
@@ -597,10 +590,6 @@ export const useManagers = create<ManagerState>()(
       if (state.hasPerk("accountant", 10)) {
         bonus += state.compoundInterestBonus;
       }
-
-      // acct_optimizer: +15% fare
-      if (useManagerPerks.getState().hasPerkId("acct_optimizer")) bonus += 0.15;
-      // TODO: acct_surge (every 5th trip pays 2x) - requires GameLoop-level state tracking
       
       return bonus;
     }
