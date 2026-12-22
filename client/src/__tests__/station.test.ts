@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ERA_ART } from "@/lib/eraArt";
-import { CREW, nextStationStep, pieceImage, stationPieces } from "@/lib/station";
+import { nextStationStep, personImage, pieceImage, stationPieces } from "@/lib/station";
 
 const start = { capacity: 1, machines: 1, managers: 0, level: 1, customers: 1 };
 
@@ -23,11 +23,11 @@ describe("growing station", () => {
     expect(nextStationStep("level", 20)).toBeUndefined();
   });
 
-  it("never shows the same crew member twice", () => {
-    for (const { crew } of Object.values(ERA_ART)) {
-      const used = [crew.seller, crew.guard, ...crew.extras];
+  it("never shows the same person twice, and everyone has a picture", () => {
+    for (const { crew, people } of Object.values(ERA_ART)) {
+      const used = [crew.seller, crew.guard, ...crew.extras, ...people];
       expect(new Set(used).size).toBe(used.length);
-      expect(Math.max(...used)).toBeLessThan(CREW.count);
+      for (const name of used) expect(personImage(name)).toBeTruthy();
     }
   });
 });

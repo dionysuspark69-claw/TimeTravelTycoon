@@ -1,17 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import capsule from "@/assets/eras/capsule.webp";
 import { ERA_ART, stageLayout } from "@/lib/eraArt";
-import { CREW, pieceImage, piecePosition, stationPieces, type StationPiece } from "@/lib/station";
+import { personImage, pieceImage, piecePosition, stationPieces, type StationPiece } from "@/lib/station";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useManagers } from "@/lib/stores/useManagers";
 
-const BOARD_MS = 450;
 const MIN_AWAY_MS = 700;
 const MAX_AWAY_MS = 1500;
 // Fast fleets make many trips a second; only some of them are acted out.
-const REST_MS = 3500;
+const REST_MS = 4500;
 // The next group walks up while the machine is still away.
 const REFILL_MS = 450;
+
+// Walking speed in percent of the picture per second, matched to the length of
+// the drawn steps so feet don't slide.
+const WALK_SPEED = 15;
+const PERSON_WIDTH = 9.6;
+const MACHINE_X = 45.2;
+const SEATS = 4;
+const placeInLine = (i: number) => (i < SEATS ? 33.4 - i * 6.3 : 31 - (i - SEATS) * 5.5);
+const boardMs = (i: number) => ((MACHINE_X - placeInLine(i)) / WALK_SPEED) * 1000;
 
 type Phase = "here" | "boarding" | "away" | "refilling";
 
@@ -22,7 +30,7 @@ function loadImage(src: string) {
 }
 
 /** Acts out trips from the game's own trip timer. */
-function useTripPhase(): Phase {
+function useTripPhase(group: React.RefObject<number>): Phase {
   const [phase, setPhase] = useState<Phase>("here");
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -34,15 +42,17 @@ function useTripPhase(): Phase {
     const unsubscribe = useIdleGame.subscribe((state, previous) => {
       if (busy || document.hidden || state.tripEndTime === null || state.tripEndTime === previous.tripEndTime) return;
       busy = true;
-      const away = Math.min(MAX_AWAY_MS, Math.max(MIN_AWAY_MS, state.tripEndTime - Date.now() - BOARD_MS));
+      // Leave once the last person is aboard.
+      const board = boardMs(Math.min(SEATS, group.current ?? 1) - 1);
+      const away = Math.min(MAX_AWAY_MS, Math.max(MIN_AWAY_MS, state.tripEndTime - Date.now() - board));
       setPhase("boarding");
-      later(BOARD_MS, () => setPhase("away"));
-      later(BOARD_MS + REFILL_MS, () => setPhase("refilling"));
-      later(BOARD_MS + away, () => setPhase("here"));
-      later(BOARD_MS + away + REST_MS, () => { busy = false; });
+      later(board, () => setPhase("away"));
+      later(board + REFILL_MS, () => setPhase("refilling"));
+      later(board + away, () => setPhase("here"));
+      later(board + away + REST_MS, () => { busy = false; });
     });
     return () => { unsubscribe(); timers.forEach(clearTimeout); };
-  }, []);
+  }, [group]);
   return phase;
 }
 
@@ -53,17 +63,39 @@ const MACHINES = [
   { left: 75.2, top: 38.6, width: 9.6 },
 ];
 
-function Person({ image, count, index, className = "w-full h-full" }: { image: string; count: number; index: number; className?: string }) {
+// One person: a sheet with a row of steps above a row of standing poses.
+function Person({ name, walking = false, index = 0 }: { name: string; walking?: boolean; index?: number }) {
+  return (
+    <div className="person">
+      <img src={personImage(name)} alt="" draggable={false} className={walking ? "walking" : "standing"} style={{ animationDelay: `${-0.37 * index}s` }} />
+    </div>
+  );
+}
+
+type Spot = "outside" | "line" | "aboard";
+
+// Someone in the queue. They walk whenever their spot changes, and stand once there.
+function Passenger({ name, index, spot, enterFrom }: { name: string; index: number; spot: Spot; enterFrom: number }) {
+  const [arrived, setArrived] = useState<Spot>("outside");
+  const x = spot === "line" ? 0 : spot === "aboard" ? MACHINE_X - placeInLine(index) : -enterFrom;
+  const ms = spot === "line" ? (enterFrom / WALK_SPEED) * 1000 : spot === "aboard" ? boardMs(index) : 0;
   return (
     <div
-      className={`passenger-bob ${className}`}
+      aria-hidden
+      className="absolute passenger"
+      onTransitionEnd={(e) => { if (e.propertyName === "transform") setArrived(spot); }}
       style={{
-        backgroundImage: `url(${image})`,
-        backgroundSize: `${count * 100}% 100%`,
-        backgroundPosition: `${(index * 100) / (count - 1)}% 0`,
-        animationDelay: `${-0.4 * index}s`,
+        left: `${placeInLine(index)}%`,
+        top: index >= SEATS ? "34%" : index % 2 ? "35%" : "36.2%",
+        width: `${index >= SEATS ? 8.8 : PERSON_WIDTH}%`,
+        opacity: spot === "line" ? 1 : 0,
+        transform: `translateX(${(x / (index >= SEATS ? 8.8 : PERSON_WIDTH)) * 100}%)`,
+        // They fade out only at the machine's door.
+        transition: spot === "outside" ? "none" : `transform ${ms}ms linear, opacity 200ms ease ${spot === "aboard" ? Math.max(0, ms - 200) : 0}ms`,
       }}
-    />
+    >
+      <Person name={name} walking={spot !== arrived} index={index} />
+    </div>
   );
 }
 
@@ -79,7 +111,12 @@ export function EraStage() {
   }).join());
   const pieces = pieceList ? pieceList.split(",") as StationPiece[] : [];
   const group = useIdleGame((s) => Math.min(pieces.includes("shelter") ? 6 : 4, Math.max(1, Math.floor(s.waitingCustomers) + s.processingCustomers)));
-  const phase = useTripPhase();
+  const groupRef = useRef(1);
+  const phase = useTripPhase(groupRef);
+  // The line only grows until the next trip, so nobody vanishes from it.
+  if (phase === "here") groupRef.current = Math.max(groupRef.current, group);
+  else if (phase === "refilling") groupRef.current = group;
+  const queue = groupRef.current;
 
   // Keep the previous era on screen until the next one's pictures are ready.
   const [shown, setShown] = useState<string | null>(null);
@@ -87,7 +124,7 @@ export function EraStage() {
     const art = ERA_ART[era];
     if (!art) return;
     let current = true;
-    Promise.all([art.scene, art.people, capsule].map(loadImage)).then(() => { if (current) setShown(era); });
+    Promise.all([art.scene, capsule, ...art.people.map(personImage)].map(loadImage)).then(() => { if (current) setShown(era); });
     return () => { current = false; };
   }, [era]);
 
@@ -104,48 +141,35 @@ export function EraStage() {
   }, []);
 
   const art = shown ? ERA_ART[shown] : null;
-  const queued = phase === "here" || phase === "refilling";
+  const layout = stageLayout(box.w, box.h, machines);
+  // New people come in from just outside the part of the picture that is visible.
+  const enterFrom = Math.min(36, placeInLine(0) + PERSON_WIDTH + (layout.left / layout.width) * 100);
   const machineAway = phase === "away" || phase === "refilling";
-  const queue = queued ? group : 0;
 
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden" style={{ background: (art ?? ERA_ART[era])?.sky }}>
       {art && box.w > 0 && (
-        <div key={shown} className="absolute era-stage-in" style={stageLayout(box.w, box.h, machines)}>
+        <div key={shown} className="absolute era-stage-in" style={layout}>
           <img src={art.scene} alt={art.alt} className="block w-full h-full max-w-none" draggable={false} />
           {pieces.map((piece) => (
             <img key={piece} src={pieceImage(piece, !!art.night)} alt="" draggable={false} className="absolute max-w-none station-piece" style={piecePosition(piece)} />
           ))}
           {pieces.includes("booth") && (
-            <div aria-hidden className="absolute station-piece" style={{ left: "10.1%", top: "42.4%", width: "7%", aspectRatio: "2 / 3", clipPath: "inset(0 0 43% 0)" }}>
-              <Person image={CREW.image} count={CREW.count} index={art.crew.seller} />
+            <div aria-hidden className="absolute station-piece" style={{ left: "10.1%", top: "42.4%", width: "7%", clipPath: "inset(0 0 43% 0)" }}>
+              <Person name={art.crew.seller} />
             </div>
           )}
           {[5, 4, 3, 2, 1, 0].map((i) => {
-            const extra = i >= 4;
-            return (
-              <div
-                key={i}
-                aria-hidden
-                className="absolute passenger"
-                style={{
-                  left: `${extra ? 31 - (i - 4) * 5.5 : 33.4 - i * 6.3}%`,
-                  top: extra ? "34%" : i % 2 ? "35%" : "36.2%",
-                  width: extra ? "8.8%" : "9.6%",
-                  aspectRatio: "2 / 3",
-                  opacity: i < queue ? 1 : 0,
-                  transform: `translateX(${i < queue ? 0 : queued ? -60 : 90}%)`,
-                  transitionDelay: queued ? `${i * 90}ms` : "0ms",
-                }}
-              >
-                {!extra ? <Person image={art.people} count={4} index={i} />
-                  : pieces.includes("shelter") && <Person image={CREW.image} count={CREW.count} index={art.crew.extras[i - 4]} />}
-              </div>
-            );
+            // The two at the back wait for a later trip.
+            const spot: Spot = i >= SEATS ? (i < queue ? "line" : "outside")
+              : phase === "boarding" ? (i < queue ? "aboard" : "outside")
+              : phase === "away" ? "outside" : i < queue ? "line" : "outside";
+            const name = i < SEATS ? art.people[i] : pieces.includes("shelter") ? art.crew.extras[i - SEATS] : null;
+            return name && <Passenger key={i} name={name} index={i} spot={spot} enterFrom={enterFrom} />;
           })}
           {staff >= 3 && (
-            <div aria-hidden className="absolute station-piece" style={{ left: "54.4%", top: "35.6%", width: "9.2%", aspectRatio: "2 / 3" }}>
-              <Person image={CREW.image} count={CREW.count} index={art.crew.guard} />
+            <div aria-hidden className="absolute station-piece" style={{ left: "54.4%", top: "35.6%", width: "9.2%" }}>
+              <Person name={art.crew.guard} index={2} />
             </div>
           )}
           {MACHINES.slice(0, machines).map((m, i) => (

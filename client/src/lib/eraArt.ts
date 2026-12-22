@@ -1,40 +1,38 @@
 import dinosaurScene from "@/assets/eras/dinosaur.webp";
-import dinosaurPeople from "@/assets/eras/dinosaur-people.webp";
 import egyptScene from "@/assets/eras/egypt.webp";
-import egyptPeople from "@/assets/eras/egypt-people.webp";
 import cyberpunkScene from "@/assets/eras/cyberpunk.webp";
-import cyberpunkPeople from "@/assets/eras/cyberpunk-people.webp";
 
 export interface EraArt {
   scene: string;
   // A strip of four passengers, side by side.
-  people: string;
+  // The four who queue first, front to back (see assets/people).
+  people: string[];
   alt: string;
   // Shown while the picture loads.
   sky: string;
   deep: string;
   card: string;
   night?: boolean;
-  // Places in the crew strip (see station.ts), chosen so nobody appears twice.
-  crew: { seller: number; guard: number; extras: [number, number] };
+  // Staff and extra customers from other eras, chosen so nobody appears twice.
+  crew: { seller: string; guard: string; extras: [string, string] };
 }
 
 // Eras with a painted scene. The others still use the cross-section view.
 export const ERA_ART: Record<string, EraArt> = {
   dinosaur: {
-    scene: dinosaurScene, people: dinosaurPeople, alt: "Dinosaurs roam a jungle under an erupting volcano",
+    scene: dinosaurScene, people: ["dino0", "dino1", "dino2", "dino3"], alt: "Dinosaurs roam a jungle under an erupting volcano",
     sky: "linear-gradient(#2f6f8f, #ffd9a0 58%, #3b2a20)", deep: "#231c1f", card: "#392e30",
-    crew: { seller: 0, guard: 1, extras: [3, 4] },
+    crew: { seller: "egypt2", guard: "cyber3", extras: ["egypt1", "cyber1"] },
   },
   egypt: {
-    scene: egyptScene, people: egyptPeople, alt: "Pyramids, the Sphinx and a painted temple in golden desert light",
+    scene: egyptScene, people: ["egypt0", "egypt1", "egypt2", "egypt3"], alt: "Pyramids, the Sphinx and a painted temple in golden desert light",
     sky: "linear-gradient(#3f7fb0, #ffd8a0 58%, #6b452a)", deep: "#38221a", card: "#523528",
-    crew: { seller: 1, guard: 2, extras: [4, 5] },
+    crew: { seller: "cyber3", guard: "dino3", extras: ["cyber1", "dino1"] },
   },
   cyberpunk: {
-    scene: cyberpunkScene, people: cyberpunkPeople, alt: "A neon city at night with flying cars and food stalls",
+    scene: cyberpunkScene, people: ["cyber0", "cyber1", "cyber2", "cyber3"], alt: "A neon city at night with flying cars and food stalls",
     sky: "linear-gradient(#120a30, #7a2a80 58%, #140d26)", deep: "#0e0c1f", card: "#221e3f",
-    night: true, crew: { seller: 0, guard: 2, extras: [3, 5] },
+    night: true, crew: { seller: "egypt2", guard: "dino3", extras: ["egypt1", "dino1"] },
   },
 };
 

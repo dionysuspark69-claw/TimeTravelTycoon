@@ -298,7 +298,7 @@ export function UpgradePanel() {
   const canAffordBuyTimeMachine = chronocoins >= buyTimeMachineCost && buyTimeMachineEffectiveMultiplier > 0;
   
   return (
-    <div className="w-full bg-[var(--era-deep)]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className={`w-full bg-[var(--era-deep)] flex flex-col min-h-0 ${isExpanded ? "flex-1" : ""}`} style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="flex items-center gap-2 p-2">
         <EraPicker />
         <Button
@@ -322,9 +322,9 @@ export function UpgradePanel() {
       </div>
       
       {isExpanded && (
-        <div className="px-2 pb-2">
-          <Tabs defaultValue="upgrades" className="w-full">
-        <TabsList className="grid w-full grid-cols-6 bg-black/30">
+        <div className="px-2 pb-2 flex-1 min-h-0">
+          <Tabs defaultValue="upgrades" className="w-full h-full flex flex-col">
+        <TabsList className="grid w-full grid-cols-6 bg-black/30 shrink-0 phone:order-last phone:mt-2">
           <TabsTrigger value="upgrades" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Settings className="w-4 h-4" />
             <span>Upgrades</span>
@@ -357,7 +357,7 @@ export function UpgradePanel() {
           </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="upgrades" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="upgrades" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           <div className="lg:flex lg:items-center lg:justify-between lg:gap-4">
           {/* Compact Decision Header */}
           <Card className="bg-[var(--era-card)] border-white/10 px-3 py-2 mb-1">
@@ -366,14 +366,14 @@ export function UpgradePanel() {
               <span className="text-white text-xs">{economy.recommendation}</span>
               <span className="bg-cyan-500/20 text-amber-200 text-xs px-1 rounded ml-1">⚡</span>
             </div>
-            <div className="text-gray-300 text-xs mb-0.5">Reason: {economy.recommendationReason}</div>
+            <div className="phone:hidden text-gray-300 text-xs mb-0.5">Reason: {economy.recommendationReason}</div>
             <div className="text-xs text-amber-400">
               Bottleneck: {economy.bottleneckShortLabel}
             </div>
           </Card>
 
-          <div className="mb-2 shrink-0 lg:flex lg:items-center lg:gap-3">
-            <div className="text-amber-200 text-xs font-semibold mb-1 lg:mb-0">Purchase Quantity</div>
+          <div className="mb-2 shrink-0 phone:flex phone:items-center phone:gap-2 phone:mb-0 lg:flex lg:items-center lg:gap-3">
+            <div className="text-amber-200 text-xs font-semibold mb-1 phone:mb-0 lg:mb-0">Buy amount</div>
             <ToggleGroup 
               type="single" 
               value={String(multiplier)} 
@@ -399,7 +399,7 @@ export function UpgradePanel() {
           </div>
           </div>
           
-          <div className="text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2 mt-1">Core Upgrades</div>
+          <div className="phone:hidden text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2 mt-1">Core Upgrades</div>
 
           <div className="grid gap-2 lg:grid-cols-2">
           <Card className="bg-[var(--era-card)] border-white/10 p-3">
@@ -745,18 +745,18 @@ export function UpgradePanel() {
           </div>
         </TabsContent>
         
-        <TabsContent value="team" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="team" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           <ManagersPanel />
         </TabsContent>
 
-        <TabsContent value="quests" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="quests" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           <DailyRewardCard />
           <div className="border-t border-white/10 my-2 pt-2">
             <MissionsPanel />
           </div>
         </TabsContent>
 
-        <TabsContent value="awards" className="mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="awards" className="mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           {/* Achievements and Artifacts are co-equal collectible tracks. */}
           <Tabs defaultValue="achievements" className="w-full">
             <TabsList className="grid w-full grid-cols-2 bg-gray-800/70 mb-2">
@@ -777,11 +777,11 @@ export function UpgradePanel() {
           </Tabs>
         </TabsContent>
         
-        <TabsContent value="destinations" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="destinations" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           <DestinationsList />
         </TabsContent>
 
-        <TabsContent value="leaderboard" className="space-y-2 mt-2 max-h-[40vh] md:max-h-[45vh] overflow-y-auto pr-2 pb-4">
+        <TabsContent value="leaderboard" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           <LeaderboardPanel />
         </TabsContent>
           </Tabs>

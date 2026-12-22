@@ -17,6 +17,12 @@ put the `.glb` files in `meshy/`, or make new ones with `python meshy/batch.py`
 The station pieces that appear as players upgrade:
 
     v/bin/python station.py day hi && v/bin/python station.py night hi
-    v/bin/python pack_station.py ../../client/src/assets/station   # needs the passenger strips from post.py in web3/
+    v/bin/python pack_station.py ../../client/src/assets/station
 
 `client/src/lib/station.ts` sets which upgrade adds which piece.
+
+The people are rigged with Meshy (8 credits each), then posed and drawn in Blender:
+
+    python rig_people.py dino0 dino1 ...      # needs m.py's call() helper and the task ids in state.json
+    v/bin/python people_anim.py dinosaur      # also egypt, cyberpunk
+    v/bin/python pack_people.py ../../client/src/assets/people

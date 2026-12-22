@@ -1,5 +1,4 @@
 import positions from "@/assets/station/positions.json";
-import crew from "@/assets/station/crew.webp";
 
 // Pieces of the station that appear as the player upgrades.
 export type StationPiece = keyof typeof positions;
@@ -63,5 +62,6 @@ export const piecePosition = (piece: StationPiece) => {
   return { left: `${left}%`, top: `${top}%`, width: `${width}%` };
 };
 
-// Staff and extra customers from other eras, six to a strip.
-export const CREW = { image: crew, count: 6 };
+const people = import.meta.glob<string>("../assets/people/*.webp", { eager: true, query: "?url", import: "default" });
+
+export const personImage = (name: string) => people[`../assets/people/${name}.webp`];

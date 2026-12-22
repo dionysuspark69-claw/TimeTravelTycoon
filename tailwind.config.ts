@@ -5,6 +5,11 @@ export default {
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
+      // Phones held upright, and phones on their side.
+      screens: {
+        phone: { raw: "(max-width: 767px), (max-height: 500px)" },
+        sideways: { raw: "(max-height: 500px) and (orientation: landscape)" },
+      },
       fontFamily: { sans: ["Figtree", "system-ui", "sans-serif"] },
       borderRadius: {
         lg: "var(--radius)",

@@ -38,7 +38,7 @@ class WebGLErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-[50vh] md:h-[60vh] relative bg-[#1a1a2e]">
+        <div className="w-full h-full relative bg-[#1a1a2e]">
         </div>
       );
     }
@@ -81,7 +81,7 @@ export function GameScene() {
   // Eras without a painted scene use the cross-section world; Three.js only when 2D mode is off
   if (use2DMode) {
     return (
-      <div className="w-full h-[50vh] md:h-[60vh] relative overflow-hidden flex items-center justify-center">
+      <div className="w-full h-full relative overflow-hidden flex items-center justify-center">
         <ComboClick />
         <WebGLErrorBoundary>
           {ERA_ART[currentDestination] ? <EraStage /> : <AntFarmViewport />}
@@ -102,7 +102,7 @@ export function GameScene() {
   
   return (
     <WebGLErrorBoundary>
-      <div className="w-full h-[50vh] md:h-[60vh] relative">
+      <div className="w-full h-full relative">
         <ComboClick />
         <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-cyan-300 text-sm">Loading 3D scene…</div>}>
           <Scene3D cameraPosition={cameraPosition} cameraFov={cameraFov} bgColor={bgColor} />

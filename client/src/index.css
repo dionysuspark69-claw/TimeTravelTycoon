@@ -64,6 +64,30 @@ canvas {
   100% { opacity: 0; transform: translate(-50%, -180%) scale(0.8); }
 }
 
+.game-shell { min-height: 100dvh; }
+.game-scene { height: 60vh; flex: none; }
+
+/* On phones the game fits the screen exactly: scene on top, the open tab
+   scrolls, tabs at the bottom. On its side, scene and menu share the width. */
+@media (max-width: 767px), (max-height: 500px) {
+  .game-shell { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 0; }
+  .game-scene { height: auto; flex: 1 1 44%; min-height: 40%; }
+  .game-menu { flex: 0 1 auto; max-height: 56%; }
+  .game-menu:has([role="tablist"]) { flex: 1 1 56%; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-shell { flex-direction: row; }
+  .game-scene { flex: 1 1 52%; min-height: 0; }
+  .game-menu, .game-menu:has([role="tablist"]) { flex: 1 1 48%; max-height: none; min-width: 0; }
+}
+
+.floating-text {
+  position: fixed; z-index: 40; pointer-events: none; font-size: 24px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+  animation: coinRise 1.5s ease-out forwards;
+}
+@keyframes coinRise { from { transform: scale(0.8); } 60% { opacity: 1; } to { opacity: 0; transform: translateY(-80px) scale(1.2); } }
+
 /* Outside @layer so these win over the shared button's own colours. */
 .font-display { font-family: Fredoka, Figtree, sans-serif; font-weight: 600; }
 .hud-badge { border-radius: 1rem; color: #fff; background: rgba(18, 12, 20, 0.66); }
@@ -74,9 +98,14 @@ canvas {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 .era-stage-in { animation: eraIn 0.35s ease-out; }
-.passenger { transition: opacity 300ms ease, transform 420ms ease; }
+/* A person's sheet is 12 frames wide: steps on top, standing poses below. */
+.person { position: relative; overflow: hidden; aspect-ratio: 2 / 3; }
+.person img { position: absolute; left: 0; top: 0; width: 1200%; max-width: none; height: 200%; }
+.person .walking { animation: personWalk 0.8s steps(12) infinite; }
+.person .standing { animation: personStand 2.4s steps(12, jump-none) infinite alternate; }
+@keyframes personWalk { from { transform: translate(0, 0); } to { transform: translate(-100%, 0); } }
+@keyframes personStand { from { transform: translate(0, -50%); } to { transform: translate(-91.6667%, -50%); } }
 .station-piece { animation: pieceIn 0.6s ease-out; }
-.passenger-bob { animation: passengerBob 1.5s ease-in-out infinite; }
 .time-machine { transition: transform 420ms cubic-bezier(0.5, 0, 0.3, 1), opacity 300ms ease; }
 .time-beam {
   left: 45%; top: 0; width: 10%; height: 62%; pointer-events: none;
@@ -88,9 +117,9 @@ canvas {
 
 @keyframes pieceIn { from { opacity: 0; transform: translateY(8%); } }
 @keyframes eraIn { from { opacity: 0; } }
-@keyframes passengerBob { 50% { transform: translateY(-2.5%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .era-stage-in, .station-piece, .passenger-bob { animation: none; }
-  .passenger, .time-machine, .time-beam { transition: opacity 300ms ease; transform: none !important; }
+  .era-stage-in, .station-piece { animation: none; }
+  .person img { animation: none !important; transform: translate(0, -50%); }
+  .passenger, .time-machine, .time-beam { transition: opacity 300ms ease !important; transform: none !important; }
 }
