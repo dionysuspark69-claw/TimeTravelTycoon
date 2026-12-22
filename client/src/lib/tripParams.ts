@@ -6,9 +6,9 @@ import { useAdBoosts } from "./stores/useAdBoosts";
 import { useChronoMeter } from "./stores/useChronoMeter";
 import { getManagerEffects } from "./managerEffects";
 import type { TripParams } from "./tripSimulation";
+import { VIP_PAY } from "./balance";
 
 
-export const VIP_PAY = 100;
 export const getMaxQueue = (queueSize: number) => 25 + queueSize * 10;
 // 0% until the upgrade (or a manager's perk) opens it up, then 1% a level to 20%.
 export const getVipRate = (vipChance: number, perkMultiplier = 1) =>

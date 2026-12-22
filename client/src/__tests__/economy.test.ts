@@ -152,6 +152,15 @@ describe("upgrades", () => {
     expect(crowded.upgrades.customerRate.projectedGainPerSec).toBe(0);
     expect(crowded.upgrades.capacity.projectedGainPerSec).toBeGreaterThan(0);
   });
+
+  it("advice includes the team and the advanced upgrades", () => {
+    const cheap = { timeMachineLevel: 30, timeMachineCapacity: 30, timeMachineSpeed: 30, customerGenerationRate: 30, timeMachineCount: 9 };
+    useIdleGame.setState({ ...cheap, vipChance: 1, boardingSpeed: 12, queueSize: 12, autoDispatch: 12 });
+    // The first VIP level brings one VIP in 50 customers.
+    expect(analyzeEconomy(useIdleGame.getState()).bestOfAll).toBe("vipChance");
+    useIdleGame.setState({ vipChance: 30 });
+    expect(analyzeEconomy(useIdleGame.getState()).bestOfAll).toMatch(/^manager:/);
+  });
 });
 
 describe("time away", () => {

@@ -56,20 +56,20 @@ describe("free boosts", () => {
 });
 
 describe("prestige", () => {
-  const ready = { totalEarned: 5e7, chronocoins: 1e6, timeMachineLevel: 25, timeMachineCount: 5, prestigeLevel: 0, prestigePoints: 0, prestigeTutorialShown: false, _pendingOfflineEarnings: 0 };
+  const ready = { totalEarned: 1.2e14, chronocoins: 1e6, timeMachineLevel: 35, timeMachineCount: 5, prestigeLevel: 0, prestigePoints: 0, prestigeTutorialShown: false, _pendingOfflineEarnings: 0 };
 
   it("needs a second, separate yes", async () => {
     useIdleGame.setState(ready);
     useMenu.setState({ prestigeOpen: true });
     await show(<PrestigeDialog />);
-    await press("Prestige for +50%");
+    await press("Prestige for x4 income");
     expect(useIdleGame.getState().prestigeLevel).toBe(0);
     expect(text()).toContain("can't be undone");
     await press("Keep playing");
     expect(useIdleGame.getState().prestigeLevel).toBe(0);
-    await press("Prestige for +50%");
+    await press("Prestige for x4 income");
     await press("Yes, start over");
-    expect(useIdleGame.getState()).toMatchObject({ prestigeLevel: 1, prestigePoints: 5, chronocoins: 0 });
+    expect(useIdleGame.getState()).toMatchObject({ prestigeLevel: 1, prestigePoints: 30, chronocoins: 0 });
   });
 
   it("keeps what the window says it keeps", () => {

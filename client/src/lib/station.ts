@@ -1,7 +1,7 @@
 import positions from "@/assets/station/positions.json";
 
 // Pieces of the station that appear as the player upgrades.
-export type StationPiece = keyof typeof positions;
+export type StationPiece = Exclude<keyof typeof positions, `machine-${string}`>;
 export type StationUpgrade = "capacity" | "customers" | "level" | "machines" | "managers";
 
 interface Step {
@@ -53,13 +53,18 @@ export function nextStationStep(upgrade: StationUpgrade, level: number): Step | 
 
 const images = import.meta.glob<string>("../assets/station/*-*.webp", { eager: true, query: "?url", import: "default" });
 
-export function pieceImage(piece: StationPiece, night: boolean) {
-  return images[`../assets/station/${night ? "night" : "day"}-${piece}.webp`];
-}
+const image = (name: string) => images[`../assets/station/${name}.webp`];
+const timeOfDay = (night: boolean) => (night ? "night" : "day");
 
-export const piecePosition = (piece: StationPiece) => {
+/** The tent and the ticket booth are made from each era's own materials. */
+export const pieceImage = (piece: StationPiece, era: string, night: boolean) =>
+  image(`${piece === "shelter" || piece === "booth" ? era : timeOfDay(night)}-${piece}`);
+
+export const machineImage = (size: "main" | "gate", night: boolean) => image(`${timeOfDay(night)}-machine-${size}`);
+
+export const piecePosition = (piece: keyof typeof positions, moveRight = 0) => {
   const { left, top, width } = positions[piece];
-  return { left: `${left}%`, top: `${top}%`, width: `${width}%` };
+  return { left: `${left + moveRight}%`, top: `${top}%`, width: `${width}%` };
 };
 
 const people = import.meta.glob<string>("../assets/people/*.webp", { eager: true, query: "?url", import: "default" });

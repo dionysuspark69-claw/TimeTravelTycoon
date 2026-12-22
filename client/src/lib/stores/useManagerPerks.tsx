@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { VIP_PAY } from "../balance";
 
 // Branch choice: at milestone level, player picks A or B
 export interface PerkBranch {
@@ -17,7 +18,7 @@ export const MANAGER_PERK_BRANCHES: Record<string, PerkBranch[]> = {
     },
     {
       milestone: 25,
-      optionA: { id: "recruiter_vip", name: "VIP Network", description: "Doubles your VIP chance (up to 20%). VIPs pay 100x" },
+      optionA: { id: "recruiter_vip", name: "VIP Network", description: `Doubles your VIP chance (up to 20%). VIPs pay ${VIP_PAY}x` },
       optionB: { id: "recruiter_bulk", name: "Bulk Booking", description: "Each machine carries 2 extra passengers" },
     },
   ],

@@ -22,7 +22,8 @@ import { nextStationStep, type StationUpgrade } from "@/lib/station";
 import { EraPicker } from "./EraPicker";
 import { useState, useEffect } from "react";
 import { formatChronoValue } from "@/lib/utils";
-import { VIP_PAY, getBoardingMs, getMaxQueue, getVipRate } from "@/lib/tripParams";
+import { UPGRADE_COSTS, VIP_PAY } from "@/lib/balance";
+import { getBoardingMs, getMaxQueue, getVipRate } from "@/lib/tripParams";
 import { useEconomyEngine, type RecommendationKey } from "@/lib/useEconomyEngine";
 
 function DestinationsList() {
@@ -192,6 +193,10 @@ function UpgradeDecor({ isRecommended, canAfford, maxAffordable, gainPerSec, pay
   );
 }
 
+const BestBadge = () => (
+  <span className="ml-2 bg-cyan-500/20 text-amber-200 text-xs px-1 rounded font-semibold font-sans">⚡ Best</span>
+);
+
 /** Tells the player what the next levels will add to the scene. */
 function StationHint({ upgrade, level }: { upgrade: StationUpgrade; level: number }) {
   const painted = useIdleGame((s) => s.currentDestination in ERA_ART);
@@ -273,13 +278,13 @@ export function UpgradePanel() {
   const questsDot = useDailyReward.getState().canClaim();
 
   const timeMachineEffectiveMultiplier = multiplier === 'max' 
-    ? computeMaxAffordable(100, 1.7, timeMachineLevel, chronocoins)
+    ? computeMaxAffordable(...UPGRADE_COSTS.timeMachine, timeMachineLevel, chronocoins)
     : multiplier;
   const timeMachineCost = getTimeMachineUpgradeCost(timeMachineEffectiveMultiplier);
   const canAffordTimeMachine = chronocoins >= timeMachineCost && timeMachineEffectiveMultiplier > 0;
   
   const capacityEffectiveMultiplier = multiplier === 'max'
-    ? computeMaxAffordable(50, 1.6, timeMachineCapacity, chronocoins)
+    ? computeMaxAffordable(...UPGRADE_COSTS.capacity, timeMachineCapacity, chronocoins)
     : multiplier;
   const capacityCost = getCapacityUpgradeCost(capacityEffectiveMultiplier);
   const canAffordCapacity = chronocoins >= capacityCost && capacityEffectiveMultiplier > 0;
@@ -291,19 +296,19 @@ export function UpgradePanel() {
   }, [coachBuy, tab]);
   
   const speedEffectiveMultiplier = multiplier === 'max'
-    ? computeMaxAffordable(75, 1.65, timeMachineSpeed, chronocoins)
+    ? computeMaxAffordable(...UPGRADE_COSTS.speed, timeMachineSpeed, chronocoins)
     : multiplier;
   const speedCost = getSpeedUpgradeCost(speedEffectiveMultiplier);
   const canAffordSpeed = chronocoins >= speedCost && speedEffectiveMultiplier > 0;
   
   const customerRateEffectiveMultiplier = multiplier === 'max'
-    ? computeMaxAffordable(200, 1.8, customerGenerationRate, chronocoins)
+    ? computeMaxAffordable(...UPGRADE_COSTS.customerRate, customerGenerationRate, chronocoins)
     : multiplier;
   const customerRateCost = getCustomerRateUpgradeCost(customerRateEffectiveMultiplier);
   const canAffordCustomerRate = chronocoins >= customerRateCost && customerRateEffectiveMultiplier > 0;
   
   const buyTimeMachineEffectiveMultiplier = multiplier === 'max'
-    ? computeMaxAffordable(10000, 3, timeMachineCount, chronocoins)
+    ? computeMaxAffordable(...UPGRADE_COSTS.machine, timeMachineCount, chronocoins)
     : multiplier;
   const buyTimeMachineCost = getTimeMachineBuyCost(buyTimeMachineEffectiveMultiplier);
   const canAffordBuyTimeMachine = chronocoins >= buyTimeMachineCost && buyTimeMachineEffectiveMultiplier > 0;
@@ -608,7 +613,7 @@ export function UpgradePanel() {
               <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-display text-base">Queue Size</div>
+                    <div className="text-white font-display text-base">Queue Size{economy.recommendationKey === "queueSize" && <BestBadge />}</div>
                     <div className="text-gray-300 text-sm">Level {queueSize} - Max queue: {getMaxQueue(queueSize)} customers</div>
                     <div className="text-xs text-blue-400">Throughput</div>
                   </div>
@@ -628,7 +633,7 @@ export function UpgradePanel() {
               <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-display text-base">Boarding Speed</div>
+                    <div className="text-white font-display text-base">Boarding Speed{economy.recommendationKey === "boardingSpeed" && <BestBadge />}</div>
                     <div className="text-gray-300 text-sm">Level {boardingSpeed} - Board delay: {Math.round(getBoardingMs(boardingSpeed, autoDispatch))}ms</div>
                     <div className="text-xs text-blue-400">Throughput</div>
                   </div>
@@ -649,7 +654,7 @@ export function UpgradePanel() {
               <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-display text-base">VIP Chance</div>
+                    <div className="text-white font-display text-base">VIP Chance{economy.recommendationKey === "vipChance" && <BestBadge />}</div>
                     <div className="text-gray-300 text-sm">Level {vipChance} - VIP rate: {(getVipRate(vipChance) * 100).toFixed(0)}%, each pays {VIP_PAY}x</div>
                     <div className="text-xs text-yellow-400">Revenue spike</div>
                   </div>
@@ -713,7 +718,7 @@ export function UpgradePanel() {
               <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-display text-base">Auto-Dispatch</div>
+                    <div className="text-white font-display text-base">Auto-Dispatch{economy.recommendationKey === "autoDispatch" && <BestBadge />}</div>
                     <div className="text-gray-300 text-sm">Level {autoDispatch} - Boarding takes {Math.round((1 - Math.max(0.4, 1 - (autoDispatch - 1) * 0.05)) * 100)}% less time (max 60%)</div>
                     <div className="text-xs text-amber-200">Efficiency</div>
                   </div>
@@ -733,7 +738,7 @@ export function UpgradePanel() {
               <Card className="bg-[var(--era-card)] border-white/10 p-3">
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
-                    <div className="text-white font-display text-base">Era Expertise</div>
+                    <div className="text-white font-display text-base">Era Expertise{economy.recommendationKey === "eraExpertise" && <BestBadge />}</div>
                     <div className="text-gray-300 text-sm">Level {eraExpertise} - Era bonus: +{((eraExpertise - 1) * 5).toFixed(0)}%</div>
                     <div className="text-xs text-orange-400">Era bonus</div>
                   </div>

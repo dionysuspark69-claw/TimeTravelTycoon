@@ -8,8 +8,9 @@ describe("audit fix verification", () => {
     const g = () => useIdleGame.getState();
 
     // Get to prestige eligibility, then prestige.
-    for (let i = 0; i < 80; i++) { g().addChronocoins(1e12); g().upgradeTimeMachine(1); g().buyTimeMachine(1); }
+    for (let i = 0; i < 80; i++) { g().addChronocoins(1e15); g().upgradeTimeMachine(1); g().buyTimeMachine(1); }
     g().prestige();
+    expect(g().prestigeLevel).toBe(1);
 
     // Base vipChance must be restored to 1 (was 0.05, below the spawn gate).
     expect(g().vipChance).toBe(1);
@@ -38,19 +39,6 @@ describe("audit fix verification", () => {
     const cost = useIdleGame.getState().calculateBulkCost(100, 1, 1, 50);
     expect(Number.isFinite(cost)).toBe(true);
     expect(cost).toBe(5000); // 100 * 50, linear when multiplier is 1
-  });
-
-  it("prestige points use a bounded sqrt curve (no runaway at high earnings)", async () => {
-    const { getPrestigePoints } = await import("../lib/utils");
-    // ~50M first-prestige threshold ≈ old linear value of 5.
-    expect(getPrestigePoints(50_000_000)).toBe(5);
-    // A 2.9T balance must NOT yield ~290k points (old linear); sqrt keeps it ~1k.
-    const whale = getPrestigePoints(2_908_256_962_379);
-    expect(whale).toBeGreaterThan(500);
-    expect(whale).toBeLessThan(5000);
-    // Monotonic and always at least 1.
-    expect(getPrestigePoints(0)).toBe(1);
-    expect(getPrestigePoints(1e9)).toBeGreaterThan(getPrestigePoints(1e8));
   });
 
   it("daily reward: claim grants coins once per day, builds a streak, blocks re-claim", async () => {

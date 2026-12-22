@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import capsule from "@/assets/eras/capsule.webp";
 import { ERA_ART, stageLayout } from "@/lib/eraArt";
-import { personImage, pieceImage, piecePosition, stationPieces, type StationPiece } from "@/lib/station";
+import { machineImage, personImage, pieceImage, piecePosition, stationPieces, type StationPiece } from "@/lib/station";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useManagers } from "@/lib/stores/useManagers";
 
@@ -56,12 +55,12 @@ function useTripPhase(group: React.RefObject<number>): Phase {
   return phase;
 }
 
-// Left edge, top and width of each time machine, in percent of the picture.
+// The third machine is the second one again, moved over to its own gate.
 const MACHINES = [
-  { left: 43.2, top: 28.3, width: 13.6 },
-  { left: 61.7, top: 38.6, width: 9.6 },
-  { left: 75.2, top: 38.6, width: 9.6 },
-];
+  { picture: "main", style: piecePosition("machine-main") },
+  { picture: "gate", style: piecePosition("machine-gate") },
+  { picture: "gate", style: piecePosition("machine-gate", 13.5) },
+] as const;
 
 // One person: a sheet with a row of steps above a row of standing poses.
 function Person({ name, walking = false, index = 0 }: { name: string; walking?: boolean; index?: number }) {
@@ -124,7 +123,7 @@ export function EraStage() {
     const art = ERA_ART[era];
     if (!art) return;
     let current = true;
-    Promise.all([art.scene, capsule, ...art.people.map(personImage)].map(loadImage)).then(() => { if (current) setShown(era); });
+    Promise.all([art.scene, machineImage("main", !!art.night), ...art.people.map(personImage)].map(loadImage)).then(() => { if (current) setShown(era); });
     return () => { current = false; };
   }, [era]);
 
@@ -152,7 +151,7 @@ export function EraStage() {
         <div key={shown} className="absolute era-stage-in" style={layout}>
           <img src={art.scene} alt={art.alt} className="block w-full h-full max-w-none" draggable={false} />
           {pieces.map((piece) => (
-            <img key={piece} src={pieceImage(piece, !!art.night)} alt="" draggable={false} className="absolute max-w-none station-piece" style={piecePosition(piece)} />
+            <img key={piece} src={pieceImage(piece, shown!, !!art.night)} alt="" draggable={false} className="absolute max-w-none station-piece" style={piecePosition(piece)} />
           ))}
           {pieces.includes("booth") && (
             <div aria-hidden className="absolute station-piece" style={{ left: "10.1%", top: "42.4%", width: "7%", clipPath: "inset(0 0 43% 0)" }}>
@@ -175,14 +174,12 @@ export function EraStage() {
           {MACHINES.slice(0, machines).map((m, i) => (
             <img
               key={i}
-              src={capsule}
+              src={machineImage(m.picture, !!art.night)}
               alt=""
               draggable={false}
               className="absolute time-machine max-w-none"
               style={{
-                left: `${m.left}%`,
-                top: `${m.top}%`,
-                width: `${m.width}%`,
+                ...m.style,
                 opacity: machineAway ? 0 : 1,
                 transform: machineAway ? "translateY(-70%) scale(.8)" : "none",
                 transitionDelay: `${i * 130}ms`,

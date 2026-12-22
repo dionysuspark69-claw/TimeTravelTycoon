@@ -9,7 +9,7 @@ put the `.glb` files in `meshy/`, or make new ones with `python meshy/batch.py`
 
     python3.13 -m venv v && v/bin/pip install bpy==5.3.1 pillow numpy
     mkdir -p o2
-    v/bin/python scenes.py dinosaur hi   # also: egypt, cyberpunk, capsule; "lo" for a quick preview
+    v/bin/python scenes.py dinosaur hi   # also: egypt, cyberpunk; "lo" for a quick preview
     v/bin/python post.py web             # adds sky and glow, writes the .webp files
 
 `place.py` sets where each model stands.
@@ -32,3 +32,12 @@ Rome, Medieval and Viking are in `scenes2.py` (`v/bin/python scenes2.py rome hi`
 
 Renaissance, Industrial Revolution and Wild West are in `scenes3.py`, with their Meshy prompts in `meshy/batch3.py`.
 They reuse the fountain, market cart, train and some people from other eras.
+
+The time machine (model `tm2` in `meshy/batch4.py`) and each era's tent and ticket booth:
+
+    v/bin/python machine.py day hi && v/bin/python machine.py night hi
+    v/bin/python canopy.py hi             # or name some eras
+    v/bin/python pack_era.py ../../client/src/assets/station
+
+Draw anything that stands in a scene at the scene's own camera and size (1920x883). A picture with finer detail
+looks sharper than everything around it.

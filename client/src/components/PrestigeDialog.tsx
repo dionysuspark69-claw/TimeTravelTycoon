@@ -5,7 +5,10 @@ import { usePrestigePerks } from "@/lib/stores/usePrestigePerks";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Trophy, RefreshCcw, Star } from "lucide-react";
-import { formatChronoValue, getPrestigeRequirements, getPrestigePoints } from "@/lib/utils";
+import { getPrestigeMultiplier, getPrestigePoints, getPrestigeRequirements } from "@/lib/balance";
+import { formatChronoValue } from "@/lib/utils";
+
+const times = (n: number) => `x${n < 100 ? Number(n.toFixed(1)) : formatChronoValue(n)}`;
 
 // Persistent prestige surface: a control-cluster button that pulses gold when a
 // prestige is available, opening the requirements, then a separate confirmation.
@@ -22,8 +25,8 @@ export function PrestigeDialog() {
     { label: `Own ${COUNT_REQ} Machines`, now: timeMachineCount, need: COUNT_REQ, val: `${timeMachineCount}` },
   ];
   const ready = requirements.every((r) => r.now >= r.need);
-  const bonusNow = prestigePoints * 10;
-  const bonusGain = getPrestigePoints(totalEarned) * 10;
+  const bonusNow = times(getPrestigeMultiplier(prestigePoints));
+  const bonusNext = times(getPrestigeMultiplier(prestigePoints + getPrestigePoints(totalEarned, prestigeLevel)));
 
   const setOpen = (next: boolean) => {
     setConfirming(false);
@@ -56,7 +59,7 @@ export function PrestigeDialog() {
               ? `Start over in exchange for a permanent income bonus. Meet all three goals to unlock Prestige ${prestigeLevel + 1}.`
               : confirming
                 ? `You'll give up ${formatChronoValue(chronocoins)} coins, ${timeMachineCount - Math.min(machinesKept, timeMachineCount)} machines and ${unlockedDestinations.length - 1} unlocked eras. This can't be undone.`
-                : `Start over in exchange for a permanent income bonus of +${bonusGain}%.`}
+                : `Start over in exchange for ${bonusNext} income for good.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -75,7 +78,7 @@ export function PrestigeDialog() {
               </div>
             )}
             <p className="text-sm text-yellow-200">
-              Prestige bonus: +{bonusNow}% now, <b>+{bonusNow + bonusGain}%</b> after. {!confirming && "It grows the more you earn first."}
+              Prestige bonus: {bonusNow} income now, <b>{bonusNext}</b> after. {!confirming && "It grows the more you earn first."}
             </p>
             {confirming ? (
               <div className="flex gap-2">
@@ -91,13 +94,13 @@ export function PrestigeDialog() {
               </div>
             ) : (
               <Button onClick={() => setConfirming(true)} className="w-full min-h-[44px] bg-[#f2c14e] hover:bg-[#ffd36b] text-[#241a08] font-bold">
-                Prestige for +{bonusGain}%
+                Prestige for {bonusNext} income
               </Button>
             )}
           </div>
         ) : (
           <div className="space-y-2">
-            {bonusNow > 0 && <p className="text-sm text-yellow-200">Your bonus so far: +{bonusNow}%</p>}
+            {prestigePoints > 0 && <p className="text-sm text-yellow-200">Your bonus so far: {bonusNow} income</p>}
             {requirements.map((r) => {
               const done = r.now >= r.need;
               return (

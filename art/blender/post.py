@@ -25,4 +25,3 @@ for e,(st,sun,cc,ca) in SKY.items():
     for i in range(4): bb=P.crop((i*q,0,i*q+q,h)).getbbox(); cx=i*q+(bb[0]+bb[2])/2; dr.ellipse((cx-q*.27,bot-h*.06,cx+q*.27,bot+h*.025),fill=(10,8,14,150))
     sh=sh.filter(ImageFilter.GaussianBlur(w*.006)); sh.alpha_composite(P); sh.save(f'{D}/{e}-people.webp',quality=86,method=6); print(e,P.size,'feet',bot/h,open(f'o2/{e}.json').read())
 if len(sys.argv)>2: sys.exit()
-c=Image.open('o2/capsule.png'); c=c.crop(c.getbbox()); c.save(f'{D}/capsule.webp',quality=88,method=6); print('capsule',c.size)

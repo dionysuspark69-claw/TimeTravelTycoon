@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector, persist } from "zustand/middleware";
+import { MANAGER_COST_GROWTH, VIP_PAY } from "../balance";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { useManagerPerks, MANAGER_PERK_BRANCHES } from "./useManagerPerks";
 
@@ -43,7 +44,7 @@ export const MANAGER_TYPES: Omit<Manager, "level">[] = [
       {
         level: 25,
         name: "VIP Clients",
-        description: "Doubles your VIP chance (up to 20%). VIPs pay 100x",
+        description: `Doubles your VIP chance (up to 20%). VIPs pay ${VIP_PAY}x`,
         type: "passive"
       }
     ]
@@ -432,7 +433,7 @@ export const useManagers = create<ManagerState>()(
       if (!manager) return 0;
       
       const currentLevel = get().getManagerLevel(managerId);
-      return Math.floor(manager.baseCost * Math.pow(1.5, currentLevel) * usePrestigePerks.getState().getPerkValue("manager_xp"));
+      return Math.floor(manager.baseCost * Math.pow(MANAGER_COST_GROWTH, currentLevel) * usePrestigePerks.getState().getPerkValue("manager_xp"));
     },
     
     upgradeManager: (managerId, currentCoins, spendCoins) => {
