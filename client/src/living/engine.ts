@@ -6,33 +6,21 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { Moves, Person, type MoveIndex } from "./person";
-import { Actor, Cast, mix, smooth, type Habit } from "./cast";
+import { Actor, Cast, mix, smooth } from "./cast";
+import { ERAS, PICTURE, type Creature, type LivingEra } from "./eras";
 import { FlyingBits, Glare, makePuff, makeSoft } from "./particles";
-import { GRADE, HAZE, NOISE, PLAIN_VERTEX, RAYS, SKY, layerFragment } from "./shaders";
-import index from "@/assets/living/egypt/moves.json";
+import { GRADE, HAZE, PLAIN_VERTEX, RAYS, SKY, layerFragment } from "./shaders";
+import index from "@/assets/living/shared/moves.json";
 
-const files = import.meta.glob<string>("../assets/living/egypt/*.{glb,webp,bin}", { eager: true, query: "?url", import: "default" });
-const url = (name: string) => files[`../assets/living/egypt/${name}`];
+const files = import.meta.glob<string>("../assets/living/*/*.{glb,webp,bin}", { eager: true, query: "?url", import: "default" });
+const url = (name: string) => files[`../assets/living/${name}`];
 
 const { Vector3, Color } = THREE;
 const FLOOR = 0.1;
-// How the painted layers were drawn: width in metres at the platform, and the camera's place.
-const PICTURE = { width: 17.2, distance: 16, height: 2.5, aspect: 2560 / 1177 };
 const FOV = 28.5;
 const TALL = 2 * Math.tan((FOV * Math.PI) / 360);
 const MACHINE = new Vector3(0, 0.215, 1);
 const SUN = new Vector3(-13, 7.2, -9);
-
-const CAST: [string, number, Habit, { calm?: number; unstick?: boolean }?][] = [
-  ["egypt1", 2.02, { idle: "lady", walk: "walkLady", cheer: "wave" }, { calm: 0.8 }],
-  ["egypt0", 2.14, { idle: "strong", walk: "walk", cheer: "wave" }],
-  ["egypt3", 2.0, { idle: "lady", walk: "walkLady", cheer: "wave" }, { calm: 0.6 }],
-  ["cyber1", 2.08, { idle: "teen", walk: "walkTeen", cheer: "happy" }, { unstick: true }],
-  ["egypt2", 2.0, { idle: "normal", walk: "walk", cheer: "wave" }, { calm: 0.6 }],
-  ["dino1", 2.12, { idle: "strong", walk: "walk", cheer: "wave" }],
-  ["cyber3", 2.1, { idle: "bus", walk: "walkLady", cheer: "wave" }, { unstick: true }],
-  ["dino3", 2.06, { idle: "old", walk: "walk", cheer: "happy" }],
-];
 
 const SPIN = 2.7, AWAY = 3.3, REST = 7;
 type Phase = "resting" | "boarding" | "spinning" | "away";
@@ -46,6 +34,7 @@ const QUALITY = [
 ];
 
 export interface LivingOptions {
+  era: string;
   canvas: HTMLCanvasElement;
   /** Called when even the lightest quality is too slow. */
   onTooSlow?: () => void;
@@ -53,7 +42,8 @@ export interface LivingOptions {
   onDepart?: () => void;
 }
 
-export class LivingEgypt {
+export class LivingScene {
+  private era: LivingEra;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
@@ -75,8 +65,8 @@ export class LivingEgypt {
   private shock!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private beam!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private birds: THREE.Mesh[] = [];
-  private bits = {} as { motes: FlyingBits; dust: FlyingBits; sparks: FlyingBits; steam: FlyingBits; lights: Glare };
-  private camel = { value: 0 };
+  private bits = {} as { smoke?: FlyingBits; water?: FlyingBits; motes: FlyingBits; dust: FlyingBits; sparks: FlyingBits; steam: FlyingBits; lights: Glare };
+  private creatures: { group: THREE.Group; spec: Creature; middle: { value: THREE.Vector3 }; front: { value: THREE.Vector3 } }[] = [];
   private cast!: Cast;
   private actors: Actor[] = [];
 
@@ -103,6 +93,7 @@ export class LivingEgypt {
 
   constructor(private options: LivingOptions) {
     const { canvas } = options;
+    this.era = ERAS[options.era];
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -126,21 +117,22 @@ export class LivingEgypt {
       t.anisotropy = 4;
       return t;
     };
-    const [moves, machine, camel, pictures, people] = await Promise.all([
-      fetch(url("moves.bin")).then((r) => { if (!r.ok) throw new Error("moves"); return r.arrayBuffer(); }).then((b) => new Moves(index as unknown as MoveIndex, b)),
-      loader.loadAsync(url("machine.glb")),
-      loader.loadAsync(url("camel.glb")),
-      Promise.all(["far", "mid", "boat", "plants", "station", "tent"].map(picture)),
-      Promise.all(CAST.map(([name]) => loader.loadAsync(url(`${name}.glb`)))),
+    const { era } = this, folder = this.options.era;
+    const [moves, machine, pictures, creatures, people] = await Promise.all([
+      fetch(url("shared/moves.bin")).then((r) => { if (!r.ok) throw new Error("moves"); return r.arrayBuffer(); }).then((b) => new Moves(index as unknown as MoveIndex, b)),
+      loader.loadAsync(url("shared/machine.glb")),
+      Promise.all(era.layers.map((l) => picture(`${folder}/${l.file}`))),
+      Promise.all(era.creatures.map((c) => loader.loadAsync(url(`${folder}/${c.file}.glb`)))),
+      Promise.all(era.people.map((p) => loader.loadAsync(url(`people/${p.model}.glb`)))),
     ]);
     if (this.disposed) return;
     this.buildLight();
     this.buildSet(pictures);
     this.buildMachines(machine);
-    this.buildCamel(camel);
+    creatures.forEach((c, i) => this.buildCreature(c, era.creatures[i]));
     this.buildAir();
-    this.actors = CAST.map(([, height, habit, extra], i) => {
-      const person = new Person(people[i], moves, { height, ...extra }, FLOOR);
+    this.actors = era.people.map(({ height, habit, calm, unstick }, i) => {
+      const person = new Person(people[i], moves, { height, calm, unstick }, FLOOR);
       this.scene.add(person.group);
       return new Actor(person, habit, moves);
     });
@@ -156,7 +148,9 @@ export class LivingEgypt {
   // ---- building the place
 
   private buildLight() {
-    const { scene, sun } = this;
+    const { scene, sun, era } = this;
+    sun.color.set(era.light.sun);
+    sun.intensity = era.light.strength;
     sun.position.copy(SUN).multiplyScalar(1.5);
     sun.castShadow = true;
     sun.shadow.radius = 4;
@@ -166,7 +160,7 @@ export class LivingEgypt {
     const key = new THREE.DirectionalLight("#ffd3a6", 1.05);
     key.position.set(-3, 5, 12);
     this.glow.position.set(0, 1.9, 2.5);
-    scene.add(sun, sun.target, new THREE.HemisphereLight("#9fb4e0", "#d98a4a", 1.5), key, this.glow);
+    scene.add(sun, sun.target, new THREE.HemisphereLight(era.light.sky, era.light.ground, 1.5), key, this.glow);
     // Reflections: the same golden sky, seen from the machine.
     const room = new THREE.Scene();
     room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
@@ -178,7 +172,7 @@ export class LivingEgypt {
     scene.environment = pmrem.fromScene(room, 0.02).texture;
     scene.environmentIntensity = 0.55;
     pmrem.dispose();
-    const shade = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.75), new THREE.ShadowMaterial({ color: "#3a1c12", opacity: 0.5, depthWrite: false }));
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.75), new THREE.ShadowMaterial({ color: era.light.shade, opacity: 0.5, depthWrite: false }));
     shade.rotation.x = -Math.PI / 2;
     shade.position.set(0.9, FLOOR, 0.62);
     shade.receiveShadow = true;
@@ -198,9 +192,10 @@ export class LivingEgypt {
     return mesh;
   }
 
-  private buildSet([far, mid, boat, plants, station, tent]: THREE.Texture[]) {
+  private buildSet(pictures: THREE.Texture[]) {
+    const { era } = this;
     // The clouds are costly, so they're drawn small and only now and then.
-    this.sky.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { T: this.time }, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: SKY })));
+    this.sky.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { T: this.time, sky: { value: era.sky.map((c) => new Vector3(...c)) } }, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: SKY })));
     const sky = this.flat(260, 120, "uniform sampler2D m; varying vec2 v; void main(){ gl_FragColor=vec4(texture2D(m,v).rgb,1.); }", 0, { transparent: false }, { m: { value: this.skyTarget.texture } });
     sky.position.set(0, 6, -75);
     const layer = (map: THREE.Texture, distance: number, order: number, warp = "", colour = "") => {
@@ -208,20 +203,12 @@ export class LivingEgypt {
       const mesh = this.flat(w * 1.3, h * 1.3, layerFragment(warp, colour), order, {}, { m: { value: map }, W: this.wind, G: this.lit });
       mesh.position.set(0, PICTURE.height - h * 0.15, PICTURE.distance - distance);
     };
-    const crowns = [[-0.0862, 0.4062], [0.0355, 0.344], [0.299, 0.4126], [0.3797, 0.3512], [0.686, 0.4132], [1.0396, 0.3898], [0.1556, 0.4417]];
-    const palms = crowns.map(([x, y], i) => `{ vec2 e=(u-vec2(${x.toFixed(4)},${y.toFixed(4)}))*vec2(${PICTURE.aspect.toFixed(3)},1.); float r=length(e); if(r<.34){ float k=smoothstep(.02,.22,r)*(1.-smoothstep(.22,.34,r)); float w=sin(T*1.7+${(i * 1.7).toFixed(1)}+e.x*7.)*.6+sin(T*3.1+${(i * 2.3).toFixed(1)}+e.y*15.)*.3+n(vec2(T*.8,${i}.))*1.2; d+=vec2(.0052*w*W,.0040*sin(T*2.3+e.x*18.+${i}.)*W)*k; } }`).join("\n");
-    layer(far, 32, 1);
-    layer(mid, 20.5, 2, `if(u.y<.40&&u.x>.74){ float px=u.x<.88?u.x-.777:u.x-.936; if(px>.0){ float k=smoothstep(0.,.05,px); d=vec2(.0022*sin(T*5.+px*60.),.006*sin(T*4.6-px*95.)*W)*k*step(u.y,.375); } }
-      if(u.x<.27&&u.y>.80){ float q=smoothstep(.80,.9,u.y); d+=vec2(.0035*sin(u.y*190.+T*2.1)+.0025*sin(u.y*340.-T*2.9),.0014*sin(u.x*70.+T*1.3))*q*smoothstep(.27,.2,u.x); }`);
-    layer(boat, 17.6, 3, "float bx=u.x-.03; d=vec2((u.y-.85)*.018*sin(T*.9),bx*.045*sin(T*.9)+.004*sin(T*1.15));");
-    layer(plants, 18.2, 4, `${palms} if(u.y>.62&&u.x<.3){ float k=smoothstep(.93,.74,u.y)*smoothstep(.62,.74,u.y)*smoothstep(.3,.25,u.x); d+=vec2(.0045*(sin(T*2.1+u.x*46.)+.5*sin(T*3.7+u.x*90.))*W*k,0.); }`);
-    layer(station, 15.6, 6, "", "c.rgb*=1.+G*.35*exp(-pow(length((u-vec2(.5,.80))*vec2(2.2,1.))*4.2,2.)); c.rgb+=vec3(.06,.032,.02)*(1.-smoothstep(0.,.09,c.g));");
-    layer(tent, 15.5, 7, "if(u.y<.47){ float k=smoothstep(.31,.44,u.y); d=vec2(.0012*sin(T*2.+u.x*50.),.0036*sin(T*2.4+u.x*38.)+.0016*sin(T*4.3+u.x*95.))*W*k; }", "c.rgb+=vec3(.10,.05,.025)*(1.-smoothstep(0.,.10,c.g));");
+    era.layers.forEach((l, i) => layer(pictures[i], l.distance, l.order, l.warp, l.colour));
     const haze = (z: number, strength: number, colour: string, order: number) =>
       this.flat(90, 14, HAZE, order, {}, { a: { value: strength }, c: { value: new Color(colour) } }).position.set(0, 1, z);
-    haze(-13, 0.34, "#ffbd80", 1.5);
-    haze(-6, 0.07, "#ffc48c", 2.5);
-    haze(-1.6, 0.05, "#ffcf9a", 5.4);
+    haze(-13, era.haze.far, era.haze.colour, 1.5);
+    haze(-6, era.haze.near, era.haze.colour, 2.5);
+    haze(-1.6, 0.05, era.haze.colour, 5.4);
     this.flat(44, 26, RAYS, 5.5, { blending: THREE.AdditiveBlending }).position.set(0, 3.5, -2.5);
     // The station clock runs too.
     const clock = [0.3, 0.42].map((l, i) => {
@@ -233,7 +220,7 @@ export class LivingEgypt {
       return hand;
     });
     this.hands.push({ hour: clock[0], minute: clock[1], slow: 12 });
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (era.birds ? 7 : 0); i++) {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(18), 3));
       const bird = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: "#4a2f3a", side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
@@ -288,35 +275,50 @@ export class LivingEgypt {
     }
   }
 
-  private buildCamel(gltf: GLTF) {
-    const model = gltf.scene, box = new THREE.Box3().setFromObject(model), size = box.getSize(new Vector3()), k = 2.55 / size.y;
-    const group = new THREE.Group();
-    model.scale.multiplyScalar(k);
-    model.position.set((-(box.min.x + box.max.x) / 2) * k, -box.min.y * k, (-(box.min.z + box.max.z) / 2) * k);
-    group.add(model);
-    group.position.set(7.7, 0.02, 0.2);
-    model.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.renderOrder = 7.5;
-      const material = mesh.material as THREE.MeshStandardMaterial;
-      // It breathes, chews and slowly swings its head.
-      material.onBeforeCompile = (s) => {
-        s.uniforms.T = this.camel;
-        s.vertexShader = s.vertexShader.replace("void main() {", "uniform float T;\nvoid main() {").replace("#include <project_vertex>",
-          `vec4 spot=modelMatrix*vec4(transformed,1.); float up=smoothstep(1.35,2.5,spot.y); spot.x+=up*(.07*sin(T*.7)+.03*sin(T*1.9)); spot.y+=up*.035*sin(T*1.1)+smoothstep(2.05,2.2,spot.y)*.012*sin(T*6.)+.012*sin(T*1.6)*smoothstep(.8,1.4,spot.y); spot.z+=up*.08*sin(T*.45);
-           vec4 mvPosition=viewMatrix*spot; gl_Position=projectionMatrix*mvPosition;`);
-      };
+  private buildCreature(gltf: GLTF, spec: Creature) {
+    const original = gltf.scene, box = new THREE.Box3().setFromObject(original), size = box.getSize(new Vector3()), k = spec.height / size.y;
+    original.scale.multiplyScalar(k);
+    original.position.set((-(box.min.x + box.max.x) / 2) * k, -box.min.y * k, (-(box.min.z + box.max.z) / 2) * k);
+    spec.at.forEach(([x, y, z, turn], i) => {
+      const group = new THREE.Group(), model = original.clone();
+      const middle = { value: new Vector3(x, y, z) }, front = { value: new Vector3(Math.sin(turn), 0, Math.cos(turn)) };
+      group.add(model);
+      group.position.set(x, y, z);
+      group.rotation.y = turn;
+      model.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.renderOrder = spec.order;
+        mesh.frustumCulled = false;
+        const material = (mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone());
+        const phase = (i * 2.7).toFixed(1);
+        // It breathes, looks about and shifts its weight: `ahead` is how far forward a point is, `up` how high.
+        material.onBeforeCompile = (s) => {
+          Object.assign(s.uniforms, { T: this.time, C: middle, A: front });
+          s.vertexShader = s.vertexShader.replace("void main() {", "uniform float T; uniform vec3 C,A;\nvoid main() {").replace("#include <project_vertex>",
+            `vec4 spot=modelMatrix*vec4(transformed,1.); { float t=T+${phase}, up=spot.y-C.y, ahead=dot(spot.xyz-C,A), side=dot(spot.xyz-C,vec3(A.z,0.,-A.x)); ${spec.move} }
+             vec4 mvPosition=viewMatrix*spot; gl_Position=projectionMatrix*mvPosition;`);
+        };
+        material.customProgramCacheKey = () => `${spec.file}${i}`;
+      });
+      this.scene.add(group);
+      this.creatures.push({ group, spec, middle, front });
+      if (spec.shadow) {
+        const blob = this.flat(spec.shadow, spec.shadow * 0.42, "varying vec2 v; void main(){ float d=length(v-.5)*2.; gl_FragColor=vec4(.12,.07,.05,.55*pow(max(0.,1.-d),1.3)); }", spec.order - 0.1);
+        blob.rotation.x = -Math.PI / 2;
+        blob.position.set(x + 0.25, 0.02, z);
+      }
     });
-    this.scene.add(group);
   }
 
   private buildAir() {
-    const { scene } = this, soft = makeSoft(), puff = makePuff();
+    const { scene, era } = this, soft = makeSoft(), puff = makePuff();
     this.bits = {
       motes: new FlyingBits(scene, 110, soft, true, 12), dust: new FlyingBits(scene, 190, puff, false, 9.2), sparks: new FlyingBits(scene, 280, soft, true, 13),
       steam: new FlyingBits(scene, 50, puff, false, 11), lights: new Glare(scene, soft),
     };
+    if (era.volcano) this.bits.smoke = new FlyingBits(scene, 90, puff, false, 1.3);
+    if (era.fountain) this.bits.water = new FlyingBits(scene, 120, soft, true, 7.6);
     const bright = (r: number, g: number, b: number) => new THREE.MeshBasicMaterial({ color: new Color(r, g, b), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.rings = [0, 1, 2].map((i) => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1.42 + i * 0.14, 0.016, 6, 120), bright(3.2, 1.9, 0.75));
@@ -429,7 +431,6 @@ export class LivingEgypt {
 
   step(dt: number) {
     this.time.value += dt;
-    this.camel.value += dt;
     this.phaseTime += dt;
     this.sinceGo += dt;
     this.sinceBack += dt;
@@ -524,7 +525,7 @@ export class LivingEgypt {
   }
 
   private moveAir(t: number, s: { spin: number; near: number; land: number; board: number; glow: number; away: boolean }) {
-    const { bits } = this, { spin, land } = s, go = this.sinceGo, back = this.sinceBack;
+    const { bits, era } = this, [dr, dg, db] = era.dust, { spin, land } = s, go = this.sinceGo, back = this.sinceBack;
     const strong = Math.max(Math.exp(-go * 3) * 1.6, s.near * s.near * 0.55, Math.exp(-back * 5) * 0.55);
     this.beam.material.uniforms.a.value = Math.max(strong, spin * spin * 0.14);
     this.beam.visible = this.beam.material.uniforms.a.value > 0.004;
@@ -538,13 +539,13 @@ export class LivingEgypt {
     bits.dust.each((i, r, set) => {
       if (i < 55) { // sand drifting along the ground
         const ph = (t / 7 + r(0)) % 1, z = -5 + 10 * r(1);
-        set(-12 + 24 * ((r(2) + ph * 0.42) % 1), 0.1 + 0.5 * r(3) * ph + (z < -1 ? 0.1 : 0), z, 0.7 + 1.3 * ph, 1, 0.78, 0.52, 0.06 * Math.sin(ph * 3.14), r(0) * 6, 0.45);
+        set(-12 + 24 * ((r(2) + ph * 0.42) % 1), 0.1 + 0.5 * r(3) * ph + (z < -1 ? 0.1 : 0), z, 0.7 + 1.3 * ph, dr, dg, db, 0.06 * Math.sin(ph * 3.14), r(0) * 6, 0.45);
       } else if (i < 110) { // drawn in while the machine spins up
         const ph = (t * 0.75 + r(0)) % 1, a = r(1) * 6.28 + t * (2 + 3 * spin), d = 2.5 - 1.1 * ph;
-        set(Math.cos(a) * d, 0.2 + ph * 1.3 * spin, 1 + Math.sin(a) * d * 0.55, 0.28 + 0.55 * ph, 1.15, 0.86, 0.56, 0.2 * spin * Math.sin(ph * 3.14), a, 0.8);
+        set(Math.cos(a) * d, 0.2 + ph * 1.3 * spin, 1 + Math.sin(a) * d * 0.55, 0.28 + 0.55 * ph, dr * 1.13, dg * 1.1, db * 1.08, 0.2 * spin * Math.sin(ph * 3.14), a, 0.8);
       } else { // blown out when it leaves or lands
         const a = r(1) * 6.28, d = (1.6 + 4.4 * r(2)) * blown;
-        set(Math.cos(a) * (0.9 + d), 0.22 + (1 - Math.exp(-blast)) * r(3), 1 + Math.sin(a) * (0.6 + d * 0.55), 0.35 + (1 - Math.exp(-blast * 1.2)), 1.18, 0.9, 0.6, blast < 5 ? 0.38 * Math.exp(-blast * 1.05) * smooth(0, 0.08, blast) : 0, a * 3, 0.75);
+        set(Math.cos(a) * (0.9 + d), 0.22 + (1 - Math.exp(-blast)) * r(3), 1 + Math.sin(a) * (0.6 + d * 0.55), 0.35 + (1 - Math.exp(-blast * 1.2)), dr * 1.16, dg * 1.14, db * 1.14, blast < 5 ? 0.38 * Math.exp(-blast * 1.05) * smooth(0, 0.08, blast) : 0, a * 3, 0.75);
       }
     });
     bits.sparks.each((i, r, set) => {
@@ -562,6 +563,33 @@ export class LivingEgypt {
       const ph = (t * 0.8 + r(0)) % 1;
       set((i % 2 ? 1 : -1) * (0.62 + ph * (0.35 + 0.9 * spin)), 3 + ph * (0.7 + 0.7 * spin), 1.05, 0.1 + 0.42 * ph, 1.2, 1.08, 0.95, s.away ? 0 : (0.05 + spin * 0.42 + land * 0.45) * Math.sin(Math.min(1, ph * 1.6) * 3.14), i);
     });
+    if (era.volcano) {
+      const [cx, cy, cz] = era.volcano;
+      bits.smoke!.each((i, r, set) => {
+        if (i < 62) { // the plume leans with the wind and cools as it climbs
+          const ph = (t / 26 + i / 62) % 1, hot = Math.exp(-ph * 11), l = 0.5 + 0.32 * ph + 0.12 * r(2);
+          set(cx + 13 * Math.pow(ph, 1.35) + (0.35 + 2.2 * ph) * (r(0) - 0.5) * 2, cy + 7.2 * Math.pow(ph, 0.8) + (0.2 + 1.5 * ph) * (r(1) - 0.5) * 2, cz + 0.2, 0.75 + 2.7 * ph,
+            l + hot * 1.3, l * 0.92 + hot * 0.42, l * 0.88 + hot * 0.05, 0.62 * smooth(0, 0.03, ph) * (1 - smooth(0.55, 1, ph)), r(3) * 6 + t * 0.05 * (r(0) - 0.5));
+        } else {
+          const ph = (t * (0.22 + 0.2 * r(2)) + r(0)) % 1;
+          set(cx + (r(1) - 0.5) * (0.8 + 3.6 * ph), cy + 4.4 * ph * (1.1 - ph) * (0.5 + r(3)), cz + 0.3, 0.09, 4.5, 1.7, 0.4, Math.sin(ph * 3.14));
+        }
+      });
+    }
+    if (era.fountain) {
+      const [fx, fy, fz] = era.fountain;
+      bits.water!.each((i, r, set) => {
+        const ph = (t * (0.95 + 0.2 * r(1)) + r(0)) % 1, a = (i % 8) * 0.785 + (r(2) - 0.5) * 0.12, d = 1.35 - 0.95 * ph;
+        set(fx + Math.cos(a) * d, fy + 1.5 * ph * (1.15 - ph) * 1.7, fz + Math.sin(a) * d * 0.7, 0.035 + 0.03 * r(3), 0.9, 1.05, 1.15, 0.55);
+      });
+    }
+    for (const c of this.creatures) if (c.spec.fly) {
+      const [x, y, z, turn] = c.spec.fly(t, this.creatures.indexOf(c));
+      c.group.position.set(x, y, z);
+      c.group.rotation.y = turn;
+      c.middle.value.copy(c.group.position);
+      c.front.value.set(Math.sin(turn), 0, Math.cos(turn));
+    }
     const flicker = 1 + 0.05 * Math.sin(t * 9) + 0.03 * Math.sin(t * 23);
     bits.lights.set([
       [-5.3, 2.72, -0.4, 0.75 * flicker, 0.55], [5.6, 2.72, -0.4, 0.75 * flicker, 0.55],

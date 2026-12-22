@@ -17,13 +17,14 @@ void main(){
   if(c.a<.004) discard; gl_FragColor=c;
 }`;
 
-export const SKY = `uniform float T; varying vec2 v; ${NOISE}
+// sky: horizon, low, middle, top, shaded cloud, lit cloud
+export const SKY = `uniform float T; uniform vec3 sky[6]; varying vec2 v; ${NOISE}
 void main(){
   vec2 p=vec2((v.x-.5)*260.,(v.y-.5)*120.); float y=clamp((p.y+4.)/48.,0.,1.);
-  vec3 c=mix(vec3(1.,.62,.30),vec3(.98,.70,.50),smoothstep(0.,.16,y)); c=mix(c,vec3(.55,.60,.72),smoothstep(.12,.45,y)); c=mix(c,vec3(.16,.30,.55),smoothstep(.4,1.,y));
+  vec3 c=mix(sky[0],sky[1],smoothstep(0.,.16,y)); c=mix(c,sky[2],smoothstep(.12,.45,y)); c=mix(c,sky[3],smoothstep(.4,1.,y));
   vec2 s=vec2(-31.,9.); float d=length(p-s); c+=vec3(1.,.62,.28)*exp(-d*.075)*.42+vec3(1.,.85,.6)*exp(-d*.3)*.55; c=mix(c,vec3(1.6,1.35,1.),smoothstep(3.4,2.7,d));
   vec2 q=vec2(p.x*.022+T*.006,p.y*.062); vec2 w=q+vec2(fb(q*1.7+T*.004),fb(q*1.7+9.))*.55; float k=fb(w*2.); float cover=smoothstep(.50,.78,k)*smoothstep(0.,.10,y)*(1.-smoothstep(.75,1.05,y)*.6);
-  vec2 L=normalize(s-p)*vec2(.022,.062); float li=clamp((k-fb(w*2.+L*5.))*3.2+.45,0.,1.); vec3 cl=mix(vec3(.55,.42,.50),vec3(1.35,.95,.66),li)+vec3(1.,.55,.25)*exp(-d*.07)*.3;
+  vec2 L=normalize(s-p)*vec2(.022,.062); float li=clamp((k-fb(w*2.+L*5.))*3.2+.45,0.,1.); vec3 cl=mix(sky[4],sky[5],li)+vec3(1.,.55,.25)*exp(-d*.07)*.3;
   gl_FragColor=vec4(mix(c,cl,cover*.85),1.);
 }`;
 

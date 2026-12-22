@@ -138,7 +138,7 @@ export function SettingsDialog() {
               <div className="flex items-center justify-between mt-4 gap-3">
                 <div>
                   <div className="text-white font-semibold">Living scenes</div>
-                  <div className="text-gray-300 text-sm">Egypt moves in 3D. Turn off to save battery.</div>
+                  <div className="text-gray-300 text-sm">Dinosaur, Egypt and Rome move in 3D. Turn off to save battery.</div>
                 </div>
                 <Button
                   onClick={() => { const on = !livingOn; if (on) retryLiving(); setLivingScenes(on); }}
