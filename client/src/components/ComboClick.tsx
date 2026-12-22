@@ -32,8 +32,7 @@ export function ComboClick() {
   const drainRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastClickRef = useRef(0);
 
-  const { addChronocoins } = useIdleGame();
-  const { setBarPct } = useChronoMeter();
+  const setBarPct = useChronoMeter(s => s.setBarPct);
 
   useEffect(() => {
     drainRef.current = setInterval(() => {
@@ -55,11 +54,12 @@ export function ComboClick() {
     setBar(REFILL_AMOUNT);
     setBarPct(REFILL_AMOUNT);
 
-    const fare = useIdleGame.getState().getCurrentFare();
-    const count = useIdleGame.getState().timeMachineCount;
+    const game = useIdleGame.getState();
     const multiplier = prevPct > 60 ? 8 : prevPct > 30 ? 5 : 3;
-    const reward = Math.floor(fare * count * multiplier);
-    addChronocoins(reward);
+    // The income share keeps tapping worthwhile once upgrades dwarf the fare.
+    const reward = Math.floor((game.getCurrentFare() * game.timeMachineCount + game.getSteadyIncome() * 0.04) * multiplier);
+    game.addChronocoins(reward);
+    useChronoMeter.getState().countTap();
 
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
@@ -69,7 +69,7 @@ export function ComboClick() {
     const col = getBarColor(prevPct);
     setFloaters(f => [...f, { id: fid, x, y, amount: reward, color: col.label }]);
     setTimeout(() => setFloaters(f => f.filter(fl => fl.id !== fid)), 900);
-  }, [addChronocoins, setBarPct]);
+  }, [setBarPct]);
 
   const colors = getBarColor(bar);
   const isEmpty = bar === 0;

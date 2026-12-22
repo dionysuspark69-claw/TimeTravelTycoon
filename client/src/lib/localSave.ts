@@ -2,7 +2,7 @@ import { useIdleGame } from "./stores/useIdleGame";
 import { useManagers } from "./stores/useManagers";
 import { useAchievements } from "./stores/useAchievements";
 import { useArtifacts } from "./stores/useArtifacts";
-import { useMissions } from "./stores/useMissions";
+import { resetMissionBaseline, useMissions } from "./stores/useMissions";
 import { usePrestigePerks } from "./stores/usePrestigePerks";
 import { useManagerPerks } from "./stores/useManagerPerks";
 import { useDailyReward } from "./stores/useDailyReward";
@@ -38,6 +38,7 @@ export function setLocalOwner(userId: number) {
 
 export function resetLocalProgress() {
   for (const store of PROGRESS_STORES) store.setState(store.getInitialState(), true);
+  resetMissionBaseline();
   // The initial state's clock dates from page load.
   useIdleGame.setState({ lastPlayTime: Date.now(), lastUpdateTime: Date.now() });
   try {
@@ -70,6 +71,8 @@ export async function claimLocalSave(userId: number) {
       if (stash) {
         for (const [key, value] of Object.entries(JSON.parse(stash))) localStorage.setItem(key, value as string);
         for (const store of PROGRESS_STORES) await store.persist.rehydrate();
+        resetMissionBaseline();
+        useIdleGame.getState().calculateOfflineEarnings();
         localStorage.removeItem(stashKey(userId));
       }
     } catch { /* unreadable stash: fall back to the account's save */ }

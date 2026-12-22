@@ -1,4 +1,4 @@
-import type { useIdleGame } from "./stores/useIdleGame";
+import type { IdleGameState } from "./stores/useIdleGame";
 import { useManagers } from "./stores/useManagers";
 import { useMissions } from "./stores/useMissions";
 import { useEvents } from "./stores/useEvents";
@@ -7,7 +7,6 @@ import { useChronoMeter } from "./stores/useChronoMeter";
 import { getManagerEffects } from "./managerEffects";
 import type { TripParams } from "./tripSimulation";
 
-type GameState = ReturnType<typeof useIdleGame.getState>;
 
 export const VIP_PAY = 100;
 export const getMaxQueue = (queueSize: number) => 25 + queueSize * 10;
@@ -18,15 +17,12 @@ export const getBoardingMs = (boardingSpeed: number, autoDispatch: number) =>
   Math.max(50, 500 - (boardingSpeed - 1) * 40) * Math.max(0.4, 1 - (autoDispatch - 1) * 0.05);
 
 export interface CurrentTripParams extends TripParams {
-  // Income without events, boosts and streaks, as a share of current income.
-  // Null while something temporary changes the number of passengers.
-  steadyShare: number | null;
   waves: { id: string; everyMs: number; count: number }[];
 }
 
 // Turns upgrades, managers, era and temporary boosts into trip parameters.
 // temporary: false leaves out everything that will wear off.
-export function getTripParams(game: GameState, { temporary = true } = {}): CurrentTripParams {
+export function getTripParams(game: IdleGameState, { temporary = true } = {}): CurrentTripParams {
   const managers = useManagers.getState();
   const perks = getManagerEffects(game.totalTripsCompleted);
   const events = useEvents.getState().getActiveMultipliers();
@@ -43,7 +39,6 @@ export function getTripParams(game: GameState, { temporary = true } = {}): Curre
   if (!temporary) boost.customers = boost.speed = boost.revenue = 1;
 
   const managerRevenue = 1 + managers.getRevenueBonus() + perks.revenue;
-  const steadyRevenue = game.getRevenueMultiplier(managerRevenue - 1);
   const revenue = game.getRevenueMultiplier(managerRevenue * boost.revenue - 1, temporary ? chrono : 0);
   const speed = game.timeMachineSpeed
     * game.getSpeedMultiplier((1 + managers.getSpeedBonus() + perks.speed) * boost.speed - 1);
@@ -65,6 +60,5 @@ export function getTripParams(game: GameState, { temporary = true } = {}): Curre
     fasterTrips: perks.fasterTrips,
     jackpots: perks.jackpots,
     waves: perks.waves,
-    steadyShare: boost.customers !== 1 || boost.speed > 1 + streak.speedBonus ? null : steadyRevenue / revenue,
   };
 }

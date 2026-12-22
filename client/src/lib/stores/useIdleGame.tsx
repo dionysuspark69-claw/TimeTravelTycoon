@@ -4,6 +4,7 @@ import { useArtifacts } from "./useArtifacts";
 import { useAchievements } from "./useAchievements";
 import { useAudio } from "./useAudio";
 import { useMissions } from "./useMissions";
+import { useManagers } from "./useManagers";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { toast } from "sonner";
 import { getPrestigeRequirements, getPrestigePoints } from "../utils";
@@ -790,7 +791,7 @@ export interface CustomerEntity {
   assignedMachineIndex?: number;
 }
 
-interface IdleGameState {
+export interface IdleGameState {
   chronocoins: number;
   totalEarned: number;
   
@@ -814,6 +815,7 @@ interface IdleGameState {
   customerGenerationRate: number;
   waitingCustomers: number;
   processingCustomers: number;
+  processingVips: number;
   totalCustomersServed: number;
   totalTripsCompleted: number;
   tripEndTime: number | null;
@@ -828,7 +830,6 @@ interface IdleGameState {
   
   lastUpdateTime: number;
   lastPlayTime: number;
-  lastTemporalBeaconTime: number;
   
   tutorialShown: boolean;
   setTutorialShown: () => void;
@@ -837,8 +838,11 @@ interface IdleGameState {
   setPrestigeTutorialShown: () => void;
   
   coinsPerSecond: number;
-  lastClickBoostTime?: number;
   _pendingOfflineEarnings: number;
+  // Seconds behind the income average, trips made back to back, and when each wave perk is due.
+  _incomeAge: number;
+  _consecutiveTrips: number;
+  _nextWaves: Record<string, number>;
   
   addChronocoins: (amount: number) => void;
   spendChronocoins: (amount: number) => boolean;
@@ -858,6 +862,8 @@ interface IdleGameState {
   
   prestige: () => void;
   
+  // Average income without events, boosts or streaks.
+  getSteadyIncome: () => number;
   calculateOfflineEarnings: () => number;
   claimOfflineEarnings: () => void;
   
@@ -1048,7 +1054,6 @@ export const useIdleGame = create<IdleGameState>()(
     setPrestigeTutorialShown: () => set({ prestigeTutorialShown: true }),
     
     coinsPerSecond: 0,
-    steadyIncome: 0,
     _pendingOfflineEarnings: 0,
     
     addChronocoins: (amount) => {
@@ -1367,9 +1372,9 @@ export const useIdleGame = create<IdleGameState>()(
         turnaroundTime: 1,
         autoDispatch: 1,
         coinsPerSecond: 0,
-        steadyIncome: 0,
         _incomeAge: 0,
         _consecutiveTrips: 0,
+        _nextWaves: {},
         _pendingOfflineEarnings: 0,
         waitingCustomers: 0,
         processingCustomers: 0,
@@ -1383,6 +1388,8 @@ export const useIdleGame = create<IdleGameState>()(
       useMissions.getState().restartMissions();
     },
     
+    getSteadyIncome: () => estimateIncome(getTripParams(get(), { temporary: false })).perSec,
+
     calculateOfflineEarnings: () => {
       const state = get();
       if (state._pendingOfflineEarnings > 0) return state._pendingOfflineEarnings;
@@ -1391,11 +1398,7 @@ export const useIdleGame = create<IdleGameState>()(
       if (minutesAway < 1) return 0; // includes a clock that has been set back
 
       const capMinutes = Math.min(2880, 240 + (Math.max(1, state.offlineInfra) - 1) * 60);
-      // Already includes prestige and every other permanent bonus. Saves from
-      // before this was recorded, and brand-new runs, fall back to an estimate.
-      const perSec = state.steadyIncome > 0
-        ? state.steadyIncome
-        : estimateIncome(getTripParams(state, { temporary: false })).perSec;
+      const perSec = state.getSteadyIncome(); // already includes prestige
       const efficiency = usePrestigePerks.getState().getPerkValue("offline_efficiency");
       const earnings = Math.floor(perSec * 60 * Math.min(minutesAway, capMinutes) * efficiency);
 
@@ -1518,17 +1521,19 @@ export const useIdleGame = create<IdleGameState>()(
         totalTripsCompleted: trip.trips,
         totalCustomersServed: state.totalCustomersServed + trip.served,
         coinsPerSecond: seconds > 0 ? blend(state.coinsPerSecond, perSec, 20) : state.coinsPerSecond,
-        steadyIncome: seconds > 0 && params.steadyShare !== null
-          ? blend(state.steadyIncome, perSec * params.steadyShare, 60)
-          : state.steadyIncome,
         customerEntities: useSettings.getState().use2DMode
           ? NO_AVATARS
           : updateAvatars(state.customerEntities, trip.waiting, trip.riders, state.timeMachineCount, now),
         lastUpdateTime: now,
+        // Time away is measured from here, so leave it while time away is unclaimed.
+        lastPlayTime: state._pendingOfflineEarnings > 0 ? state.lastPlayTime : now,
         _incomeAge: age,
         _consecutiveTrips: trip.consecutive,
         _nextWaves: nextWaves,
       });
+
+      const hundreds = Math.floor(trip.trips / 100) - Math.floor(state.totalTripsCompleted / 100);
+      if (hundreds > 0) useManagers.getState().addCompoundInterest(hundreds);
 
       if (state.tripEndTime === null && trip.tripEndTime !== null) useAudio.getState().playBoarding();
       if (trip.tripsCompleted > 0) useAudio.getState().playTimeTravel();
@@ -1554,6 +1559,8 @@ export const useIdleGame = create<IdleGameState>()(
       return {
         ...current,
         ...safe,
+        // Carry on from the saved average instead of restarting it at zero.
+        _incomeAge: safe.coinsPerSecond > 0 ? 60 : 0,
         tutorialShown: persisted.tutorialShown === true,
         prestigeTutorialShown: persisted.prestigeTutorialShown === true,
       };
@@ -1589,7 +1596,6 @@ export const useIdleGame = create<IdleGameState>()(
       prestigeTutorialShown: state.prestigeTutorialShown,
       lastPlayTime: state.lastPlayTime,
       coinsPerSecond: state.coinsPerSecond,
-      steadyIncome: state.steadyIncome,
     }),
   }
   )

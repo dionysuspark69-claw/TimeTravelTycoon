@@ -11,11 +11,12 @@ const MAX_STREAK_BONUS_DAYS = 6; // streak bonus caps at day 7 (+90%)
 
 function computeReward(streak: number): number {
   const game = useIdleGame.getState();
-  const cps = Math.max(0, game.coinsPerSecond || 0);
+  const perSec = game.getSteadyIncome();
   const totalEarned = Math.max(0, game.totalEarned || 0);
   const streakMult = 1 + Math.min(Math.max(0, streak - 1), MAX_STREAK_BONUS_DAYS) * 0.15;
-  // 20 minutes of production, or 2% of lifetime earnings, whichever is larger.
-  const base = Math.max(cps * 60 * 20, totalEarned * 0.02, 500);
+  // 20 minutes of production, or 2% of lifetime earnings if that is more, but
+  // never over 2 hours' worth: long-time players would skip whole eras.
+  const base = Math.max(perSec * 60 * 20, Math.min(totalEarned * 0.02, perSec * 60 * 120), 500);
   const reward = Math.floor(base * streakMult);
   return Number.isFinite(reward) && reward > 0 ? reward : 500;
 }
@@ -38,7 +39,11 @@ export const useDailyReward = create<DailyRewardState>()(
       streak: 0,
       lastReward: 0,
 
-      canClaim: () => dayIndex() > get().lastClaimedDay,
+      canClaim: () => {
+        const ahead = get().lastClaimedDay - dayIndex();
+        // More than a day ahead means the clock was wrong when it was claimed.
+        return ahead < 0 || ahead > 1;
+      },
 
       nextStreak: () => {
         const today = dayIndex();
@@ -46,7 +51,7 @@ export const useDailyReward = create<DailyRewardState>()(
         if (lastClaimedDay < 0) return 1;
         if (today === lastClaimedDay + 1) return streak + 1;
         if (today > lastClaimedDay + 1) return 1; // missed a day → reset
-        return streak; // same day
+        return today < lastClaimedDay - 1 ? 1 : streak; // clock was wrong, or same day
       },
 
       previewReward: () => computeReward(get().nextStreak()),

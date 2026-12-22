@@ -16,6 +16,7 @@ import { useAchievements } from "@/lib/stores/useAchievements";
 import { useArtifacts, ARTIFACT_COLLECTIONS } from "@/lib/stores/useArtifacts";
 import { useState } from "react";
 import { formatChronoValue } from "@/lib/utils";
+import { VIP_PAY, getBoardingMs, getMaxQueue, getVipRate } from "@/lib/tripParams";
 import { useEconomyEngine, type RecommendationKey } from "@/lib/useEconomyEngine";
 
 function DestinationsList() {
@@ -176,7 +177,9 @@ function UpgradeDecor({ isRecommended, canAfford, maxAffordable, gainPerSec, pay
         </span>
       ) : (
         <span className={`text-xs ${color}`}>
-          +{gainPerSec.toFixed(1)} CC/s &nbsp;·&nbsp; Payback: {fmtPayback(paybackSeconds)}
+          {gainPerSec > 0
+            ? <>+{gainPerSec < 1000 ? gainPerSec.toFixed(1) : formatChronoValue(gainPerSec)} CC/s &nbsp;·&nbsp; Payback: {fmtPayback(paybackSeconds)}</>
+            : "Won't raise income yet"}
         </span>
       )}
     </div>
@@ -351,7 +354,7 @@ export function UpgradePanel() {
               <span className="bg-cyan-500/20 text-cyan-400 text-xs px-1 rounded ml-1">⚡</span>
             </div>
             <div className="text-gray-400 text-xs mb-0.5">Reason: {economy.recommendationReason}</div>
-            <div className={`text-xs ${economy.bottleneck !== "none" ? "text-amber-400" : "text-gray-500"}`}>
+            <div className="text-xs text-amber-400">
               Bottleneck: {economy.bottleneckShortLabel}
             </div>
           </Card>
@@ -579,7 +582,7 @@ export function UpgradePanel() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="text-white font-semibold">Queue Size</div>
-                    <div className="text-gray-400 text-sm">Level {queueSize} - Max queue: {25 + queueSize * 10} customers</div>
+                    <div className="text-gray-400 text-sm">Level {queueSize} - Max queue: {getMaxQueue(queueSize)} customers</div>
                     <div className="text-xs text-blue-400">Throughput</div>
                   </div>
                   <Button
@@ -599,7 +602,7 @@ export function UpgradePanel() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="text-white font-semibold">Boarding Speed</div>
-                    <div className="text-gray-400 text-sm">Level {boardingSpeed} - Board delay: {Math.max(50, 500 - (boardingSpeed - 1) * 40)}ms</div>
+                    <div className="text-gray-400 text-sm">Level {boardingSpeed} - Board delay: {Math.round(getBoardingMs(boardingSpeed, autoDispatch))}ms</div>
                     <div className="text-xs text-blue-400">Throughput</div>
                   </div>
                   <Button
@@ -620,7 +623,7 @@ export function UpgradePanel() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="text-white font-semibold">VIP Chance</div>
-                    <div className="text-gray-400 text-sm">Level {vipChance} - VIP rate: {(Math.min(0.20, 0.01 + (vipChance - 1) * 0.01) * 100).toFixed(0)}%</div>
+                    <div className="text-gray-400 text-sm">Level {vipChance} - VIP rate: {(getVipRate(vipChance) * 100).toFixed(0)}%, each pays {VIP_PAY}x</div>
                     <div className="text-xs text-yellow-400">Revenue spike</div>
                   </div>
                   <Button
@@ -643,7 +646,7 @@ export function UpgradePanel() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="text-white font-semibold">Artifact Scanner</div>
-                    <div className="text-gray-400 text-sm">Level {artifactScanner} - Drop multiplier: {(1 + (artifactScanner - 1) * 0.3).toFixed(1)}x</div>
+                    <div className="text-gray-400 text-sm">Level {artifactScanner} - Drop multiplier: {(1 + (artifactScanner - 1) * 0.15).toFixed(2)}x</div>
                     <div className="text-xs text-purple-400">Collection</div>
                   </div>
                   <Button
@@ -684,7 +687,7 @@ export function UpgradePanel() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="text-white font-semibold">Auto-Dispatch</div>
-                    <div className="text-gray-400 text-sm">Level {autoDispatch} - Dispatches sooner, reduces machine idle time</div>
+                    <div className="text-gray-400 text-sm">Level {autoDispatch} - Boarding takes {Math.round((1 - Math.max(0.4, 1 - (autoDispatch - 1) * 0.05)) * 100)}% less time (max 60%)</div>
                     <div className="text-xs text-cyan-400">Efficiency</div>
                   </div>
                   <Button

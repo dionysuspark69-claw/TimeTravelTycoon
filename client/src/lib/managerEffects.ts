@@ -26,7 +26,7 @@ const EFFECTS: Record<string, Effect> = {
   // Specializations, by option id
   recruiter_beacon: { customerRate: 0.2 },
   recruiter_rush: { customerRate: 0.15, speed: 0.05 },
-  recruiter_vip: { vipRate: 2 },
+  recruiter_vip: { vipRate: 2 }, // capped with the VIP upgrade, see getVipRate
   recruiter_bulk: { capacityPerMachine: 2 },
   tech_slipstream: { instantChance: 0.5 },
   tech_precision: { speed: 0.2 },

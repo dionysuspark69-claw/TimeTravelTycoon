@@ -101,17 +101,22 @@ export function stepTrips(
   return { waiting, riders, vips, tripEndTime, consecutive, trips, earned, served, tripsCompleted };
 }
 
-// Long-run average income for a setup, used to compare upgrades.
-export function estimateIncome(p: TripParams): { perSec: number; limitedBy: "customers" | "machines" } {
+// Long-run average for a setup: offline pay, rewards and upgrade advice use this.
+export function estimateIncome(p: TripParams & { waves?: { everyMs: number; count: number }[] }) {
   let travel = p.travelMs * (1 - p.instantChance) * (1 - p.cascadeChance);
   for (const [chance, multiplier] of p.fasterTrips) travel *= 1 - chance + chance / multiplier;
   if (p.momentum) travel /= 1.5;
-  const machinesPerSec = Math.min(p.capacity, p.maxQueue) / (Math.max(1, p.boardingMs + travel) / 1000);
+  const maxTripsPerSec = 1000 / Math.max(1, p.boardingMs + travel);
+  const machinesPerSec = Math.min(p.capacity, p.maxQueue) * maxTripsPerSec;
+  let customersPerSec = p.customersPerSec;
+  for (const w of p.waves ?? []) customersPerSec += Math.min(w.count, p.maxQueue) / (w.everyMs / 1000);
   let pay = p.payPerCustomer * (1 + p.vipRate * (p.vipPay - 1));
   for (const [chance, multiplier] of p.jackpots) pay *= 1 + chance * (multiplier - 1);
   if (p.everyFifthDouble) pay *= 1.2;
   return {
-    perSec: Math.min(p.customersPerSec, machinesPerSec) * pay,
-    limitedBy: p.customersPerSec < machinesPerSec ? "customers" : "machines",
+    perSec: Math.min(customersPerSec, machinesPerSec) * pay,
+    // Trips leave with whoever is there, so few customers means small trips.
+    tripsPerSec: Math.min(customersPerSec, maxTripsPerSec),
+    limitedBy: customersPerSec < machinesPerSec ? "customers" as const : "machines" as const,
   };
 }

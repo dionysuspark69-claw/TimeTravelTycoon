@@ -10,6 +10,7 @@ import { AchievementChecker } from "./components/AchievementChecker";
 import { FloatingTextManager } from "./components/FloatingTextManager";
 import { PrestigeTutorial } from "./components/PrestigeTutorial";
 import { ActiveEventsDisplay } from "./components/ActiveEventsDisplay";
+import { toast } from "sonner";
 import { Toaster } from "./components/ui/sonner";
 import { useAuth } from "./lib/stores/useAuth";
 import { useSaveState } from "./lib/stores/useSaveState";
@@ -81,6 +82,19 @@ function App() {
   useEffect(() => {
     useAuth.getState().fetchUser();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The server sends players back here when a Google sign-in doesn't go through.
+  useEffect(() => {
+    if (!showGame) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("signin") !== "failed") return;
+    url.searchParams.delete("signin");
+    window.history.replaceState(null, "", url);
+    toast.error("Google sign-in didn't go through. Please try again.", {
+      description: "Your progress in this browser is safe.",
+      duration: 10000,
+    });
+  }, [showGame]);
 
   // For new users: show game once auth + server load resolve.
   useEffect(() => {

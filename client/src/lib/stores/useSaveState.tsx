@@ -4,7 +4,7 @@ import { TIME_PERIODS, useIdleGame } from "./useIdleGame";
 import { useManagers } from "./useManagers";
 import { useAchievements } from "./useAchievements";
 import { useArtifacts } from "./useArtifacts";
-import { useMissions } from "./useMissions";
+import { resetMissionBaseline, useMissions } from "./useMissions";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { useManagerPerks } from "./useManagerPerks";
 import { claimLocalSave } from "../localSave";
@@ -92,6 +92,7 @@ function collectProfile() {
 }
 
 function applyGame(raw: unknown) {
+  resetMissionBaseline();
   const gs = validateAndSanitizeGameState(raw, TIME_PERIODS.map((t) => t.id));
   useIdleGame.setState({
     chronocoins: gs.chronocoins,
@@ -124,6 +125,11 @@ function applyGame(raw: unknown) {
     tutorialShown: gs.tutorialShown || useIdleGame.getState().tutorialShown,
     lastPlayTime: gs.lastPlayTime || Date.now(),
     coinsPerSecond: gs.coinsPerSecond,
+    processingVips: 0,
+    _incomeAge: gs.coinsPerSecond > 0 ? 60 : 0,
+    _consecutiveTrips: 0,
+    _nextWaves: {},
+    _pendingOfflineEarnings: 0,
   });
 }
 
@@ -171,6 +177,8 @@ async function reconcile(): Promise<{ applied: boolean; revision: number }> {
   if (applied) {
     applyGame(server.game);
     if (server.profile) applyProfile(server.profile);
+    // After the profile, because managers and perks decide what it's worth.
+    useIdleGame.getState().calculateOfflineEarnings();
   }
   saveDebugLog(`Sync: ${applied ? "using account save" : "keeping this browser's save"} (revision ${server.revision})`);
   return { applied, revision: server.revision };
