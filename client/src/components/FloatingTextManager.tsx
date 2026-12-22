@@ -41,7 +41,9 @@ export function FloatingTextManager() {
 
     if (total < 1) return;
 
-    const centerX = window.innerWidth / 2;
+    // The middle of the scene, which is not the middle of a phone held sideways.
+    const scene = document.querySelector(".game-scene")?.getBoundingClientRect();
+    const centerX = scene ? scene.left + scene.width / 2 : window.innerWidth / 2;
     const centerY = window.innerHeight * 0.3;
     const randomX = centerX + (Math.random() - 0.5) * 100;
     const randomY = centerY + (Math.random() - 0.5) * 50;

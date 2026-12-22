@@ -1,4 +1,4 @@
-import { useIdleGame, TIME_PERIODS } from "@/lib/stores/useIdleGame";
+import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { Button } from "./ui/button";
 import { useAudio } from "@/lib/stores/useAudio";
 import { Volume2, VolumeX, Trophy, User as UserIcon } from "lucide-react";
@@ -18,7 +18,6 @@ export function GameUI() {
     waitingCustomers,
     processingCustomers,
     totalCustomersServed,
-    currentDestination,
     prestigeLevel,
     prestigePoints,
     coinsPerSecond,
@@ -55,12 +54,10 @@ export function GameUI() {
     return rem > 0 ? rem : null;
   })();
 
-  const currentDest = TIME_PERIODS.find(d => d.id === currentDestination);
-
   return (
     <>
       {/* Fixed settings - always on top right */}
-      <div className="fixed top-2 right-2 z-50 pointer-events-auto flex gap-1" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="fixed top-2 right-2 sideways:right-[calc(48%+0.5rem)] z-50 pointer-events-auto flex gap-1" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <PrestigeDialog />
         {!isMobile && (
           <Button onClick={toggleMute} variant="outline" size="icon" className="hud-badge border-0 h-9 w-9">
@@ -71,7 +68,7 @@ export function GameUI() {
       </div>
 
       {/* Coin badge */}
-      <div className="absolute top-2 left-2 md:top-3 md:left-3 z-20 pointer-events-none max-w-[calc(100%-8.5rem)]" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+      <div className="absolute top-2 left-2 md:top-3 md:left-3 z-20 pointer-events-none max-w-[calc(100%-8.5rem)] sideways:max-w-none" style={{ marginTop: 'env(safe-area-inset-top)' }}>
         <div className="hud-badge pointer-events-auto px-3 py-2">
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Coin className="w-6 h-6 md:w-8 md:h-8" />
@@ -85,7 +82,6 @@ export function GameUI() {
               </span>
             )}
           </div>
-          {currentDest && <div className="md:hidden mt-1 text-sm font-semibold truncate">{currentDest.name}</div>}
           <div className="flex flex-wrap items-center gap-x-3 mt-1 text-xs text-gray-200">
             <span>Waiting <b className="text-white">{Math.floor(waitingCustomers)}</b></span>
             <span>On trip <b className="text-white">{processingCustomers}</b></span>

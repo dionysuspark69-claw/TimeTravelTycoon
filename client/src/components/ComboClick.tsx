@@ -3,8 +3,8 @@ import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useChronoMeter } from "@/lib/stores/useChronoMeter";
 import { formatChronoValue } from "@/lib/utils";
 
-const DRAIN_RATE_MS = 50;
-const DRAIN_PER_TICK = 0.6; // ~12s to empty
+const DRAIN_RATE_MS = 100;
+const DRAIN_PER_TICK = 1.2; // ~12s to empty
 const REFILL_AMOUNT = 100;
 
 interface FloatingCoin {

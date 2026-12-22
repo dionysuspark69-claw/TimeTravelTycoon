@@ -81,7 +81,7 @@ export function AdBoostPanel() {
   const [adShowing, setAdShowing] = useState<AdBoostType | null>(null);
 
   useEffect(() => {
-    const interval = setInterval(() => setTick((t) => t + 1), 100);
+    const interval = setInterval(() => setTick((t) => t + 1), 500);
     return () => clearInterval(interval);
   }, []);
 

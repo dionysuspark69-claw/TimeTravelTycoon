@@ -162,18 +162,20 @@ function App() {
   return (
     <ErrorBoundary>
       <div
-        className="w-full h-full flex flex-col overflow-hidden transition-colors duration-300"
+        className="game-shell w-full flex flex-col overflow-hidden transition-colors duration-300"
         style={{ "--era-deep": theme.deep, "--era-card": theme.card, backgroundColor: theme.deep } as CSSProperties}
       >
-        <div className="flex-1 relative">
+        <div className="game-scene relative">
           <GameScene />
           <GameUI />
           <ActiveEventsDisplay />
           <NewsTicker />
         </div>
 
-        <NextGoalWidget />
-        <UpgradePanel />
+        <div className="game-menu flex flex-col min-h-0">
+          <NextGoalWidget />
+          <UpgradePanel />
+        </div>
 
         <OfflineEarningsDialog />
         <PrestigeTutorial />

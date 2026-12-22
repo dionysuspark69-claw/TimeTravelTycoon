@@ -5,6 +5,9 @@ import { useMissions } from "@/lib/stores/useMissions";
 import { useEvents } from "@/lib/stores/useEvents";
 import { useAdBoosts } from "@/lib/stores/useAdBoosts";
 
+// Income is worked out from elapsed time, so ten steps a second pay the same as
+// sixty and leave a phone mostly idle.
+const STEP_MS = 100;
 const MISSION_CHECK_MS = 250;
 
 export function GameLoop() {
@@ -15,7 +18,6 @@ export function GameLoop() {
 
     let lastTime = Date.now();
     let sinceMissionCheck = 0;
-    let animationFrameId: number;
 
     const handleVisibilityChange = () => {
       if (document.hidden) return;
@@ -26,7 +28,6 @@ export function GameLoop() {
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     const gameLoop = () => {
-      animationFrameId = requestAnimationFrame(gameLoop);
       if (document.hidden) return;
 
       const currentTime = Date.now();
@@ -47,10 +48,10 @@ export function GameLoop() {
       }
     };
 
-    animationFrameId = requestAnimationFrame(gameLoop);
+    const interval = setInterval(gameLoop, STEP_MS);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
