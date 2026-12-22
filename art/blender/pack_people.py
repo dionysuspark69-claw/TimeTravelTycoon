@@ -3,8 +3,8 @@ python pack_people.py <game assets folder>"""
 import sys,os
 from PIL import Image,ImageDraw,ImageFilter
 D=sys.argv[1]; os.makedirs(D,exist_ok=True); W,H=176,264; T={}
-for n in [e+str(i) for e in('dino','egypt','cyber') for i in range(4)]:
-    if not os.path.exists(f'o3/{n}-i11.png'): continue
+for n in [e+str(i) for e in('dino','egypt','cyber','rome','med','vik') for i in range(5)]:
+    if not os.path.exists(f'o3/{n}-i11.png') or n[:-1] not in (sys.argv[2:] or [n[:-1]]): continue
     s=Image.new('RGBA',(W*12,H*2))
     for r,k in enumerate('wi'):
         for j in range(12):

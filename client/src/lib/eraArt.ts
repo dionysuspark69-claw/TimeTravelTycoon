@@ -1,10 +1,12 @@
 import dinosaurScene from "@/assets/eras/dinosaur.webp";
 import egyptScene from "@/assets/eras/egypt.webp";
+import romeScene from "@/assets/eras/rome.webp";
+import medievalScene from "@/assets/eras/medieval.webp";
+import vikingScene from "@/assets/eras/viking.webp";
 import cyberpunkScene from "@/assets/eras/cyberpunk.webp";
 
 export interface EraArt {
   scene: string;
-  // A strip of four passengers, side by side.
   // The four who queue first, front to back (see assets/people).
   people: string[];
   alt: string;
@@ -28,6 +30,21 @@ export const ERA_ART: Record<string, EraArt> = {
     scene: egyptScene, people: ["egypt0", "egypt1", "egypt2", "egypt3"], alt: "Pyramids, the Sphinx and a painted temple in golden desert light",
     sky: "linear-gradient(#3f7fb0, #ffd8a0 58%, #6b452a)", deep: "#38221a", card: "#523528",
     crew: { seller: "cyber3", guard: "dino3", extras: ["cyber1", "dino1"] },
+  },
+  rome: {
+    scene: romeScene, people: ["rome0", "rome1", "rome2", "rome3"], alt: "The Colosseum and a marble temple below a long aqueduct",
+    sky: "linear-gradient(#3b87c4, #fbe3b8 58%, #80573a)", deep: "#2b1c1a", card: "#452e2a",
+    crew: { seller: "egypt2", guard: "cyber3", extras: ["dino3", "med2"] },
+  },
+  medieval: {
+    scene: medievalScene, people: ["med0", "med1", "med2", "med3"], alt: "A castle on a green hill above a village with a windmill",
+    sky: "linear-gradient(#3f8fd0, #f3ecc8 58%, #6b4a3a)", deep: "#1c2220", card: "#2e3833",
+    crew: { seller: "rome3", guard: "vik1", extras: ["egypt1", "cyber1"] },
+  },
+  viking: {
+    scene: vikingScene, people: ["vik0", "vik1", "vik2", "vik4"], alt: "A longship on a fjord under snowy mountains, beside a great hall",
+    sky: "linear-gradient(#4a7fae, #f6cdb8 58%, #3f4150)", deep: "#1a1f2a", card: "#2b3343",
+    crew: { seller: "med3", guard: "rome1", extras: ["cyber2", "dino1"] },
   },
   cyberpunk: {
     scene: cyberpunkScene, people: ["cyber0", "cyber1", "cyber2", "cyber3"], alt: "A neon city at night with flying cars and food stalls",

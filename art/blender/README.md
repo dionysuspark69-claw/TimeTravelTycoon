@@ -26,3 +26,6 @@ The people are rigged with Meshy (8 credits each), then posed and drawn in Blend
     python rig_people.py dino0 dino1 ...      # needs m.py's call() helper and the task ids in state.json
     v/bin/python people_anim.py dinosaur      # also egypt, cyberpunk
     v/bin/python pack_people.py ../../client/src/assets/people
+
+Rome, Medieval and Viking are in `scenes2.py` (`v/bin/python scenes2.py rome hi`), with their Meshy prompts in
+`meshy/batch2.py` and `meshy/seer.py`. `post.py <folder> rome` adds the sky to one scene.
