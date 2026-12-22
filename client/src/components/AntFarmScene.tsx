@@ -38,6 +38,7 @@ interface Props {
   tier?: 1 | 2 | 3 | 4 | 5;
   width?: number;
   visibleWindow?: number;
+  ribbonBottom?: number;       // ribbon offset from the scene bottom (default 10)
   className?: string;
   onArrive?: (era: string) => void;
 }
@@ -49,6 +50,7 @@ export default function AntFarmScene({
   tier = 2,
   width = 720,
   visibleWindow = STRATUM_WINDOW,
+  ribbonBottom = 10,
   className,
   onArrive,
 }: Props) {
@@ -185,7 +187,9 @@ export default function AntFarmScene({
       <div
         style={{
           position: "absolute",
-          bottom: 10, left: "50%", transform: "translateX(-50%)",
+          // Sits above the Chrono Meter, which overlays the bottom of the scene.
+          bottom: ribbonBottom, left: "50%", transform: "translateX(-50%)",
+          whiteSpace: "nowrap",
           display: "flex", alignItems: "center", gap: 8,
           background: "rgba(13,11,20,0.92)",
           border: `1px solid ${pal.A}`,
@@ -249,17 +253,17 @@ function renderStatic(
     drawLandmark(ctx, stratum.landmark, 80 + ((absStart + i) * 40) % 200, yTop + skyH - LANDMARK_H, pal);
 
     // Stratum label tab
-    ctx.fillStyle = pal.B; ctx.fillRect(4, yTop + 4, 100, 14);
+    ctx.fillStyle = pal.B; ctx.fillRect(4, yTop + 4, 100, 19);
     ctx.fillStyle = pal.A;
     ctx.fillRect(4, yTop + 4, 100, 1);
-    ctx.fillRect(4, yTop + 17, 100, 1);
+    ctx.fillRect(4, yTop + 22, 100, 1);
     ctx.fillStyle = pal.E;
     ctx.font = "bold 7px 'JetBrains Mono', ui-monospace, monospace";
     ctx.textBaseline = "top";
     ctx.fillText(ERA_META[era].label.toUpperCase(), 8, yTop + 6);
     ctx.fillStyle = pal.A;
     ctx.font = "6px 'JetBrains Mono', ui-monospace, monospace";
-    ctx.fillText(stratum.depth, 8, yTop + 14);
+    ctx.fillText(stratum.depth, 8, yTop + 15);
 
     if (i > 0) {
       ctx.fillStyle = "#0d0b14";

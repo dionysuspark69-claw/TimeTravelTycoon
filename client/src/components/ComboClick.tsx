@@ -86,7 +86,7 @@ export function ComboClick() {
       >
         {/* Onboarding hint */}
         {!hintDismissed && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/85 border border-cyan-400/60 rounded-full px-3 py-1 shadow-lg pointer-events-auto whitespace-nowrap">
+          <div className="absolute top-2 md:top-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/85 border border-cyan-400/60 rounded-full px-3 py-1 shadow-lg pointer-events-auto whitespace-nowrap">
             <span className="text-sm">👆</span>
             <span className="text-cyan-300 text-xs font-semibold hidden md:inline">Click the scene to fill the Chrono Meter and earn bonus coins!</span>
             <span className="text-cyan-300 text-xs font-semibold md:hidden">Tap to fill meter &amp; earn coins!</span>

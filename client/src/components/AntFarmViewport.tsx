@@ -54,14 +54,29 @@ export default function AntFarmViewport() {
 
   const RAIL_W = 56;
   const STRATUM_H = 84;
+  const TOP_BAR_H = 58; // GameUI stats bar
+  const METER_CLEARANCE = 84; // ComboClick meter + news ticker, screen px
   const isNarrow = avail.w > 0 && avail.w < 640;
-  const sceneW = isNarrow ? Math.max(320, Math.min(420, avail.w - RAIL_W)) : 720;
   const strataWindow = isNarrow ? 4 : 3;
-  const naturalW = sceneW + RAIL_W;
   const naturalH = STRATUM_H * strataWindow;
+  // On wider screens, keep the top stratum out from under the stats bar and
+  // widen the logical scene so it still fills the box edge to edge.
+  // Phones only use whatever height is spare, so the art never shrinks.
+  const topInset = isNarrow
+    ? Math.max(0, Math.min(TOP_BAR_H, avail.h - naturalH))
+    : TOP_BAR_H;
+  const usableH = Math.max(1, avail.h - topInset);
+  const sceneW = isNarrow
+    ? Math.max(320, Math.min(420, avail.w - RAIL_W))
+    : Math.max(720, Math.min(1200, Math.floor(avail.w / (usableH / naturalH)) - RAIL_W));
+  const naturalW = sceneW + RAIL_W;
   const scale = avail.w > 0
-    ? Math.min(3, Math.max(0.5, Math.min(avail.w / naturalW, avail.h / naturalH)))
+    ? Math.min(3, Math.max(0.5, Math.min(avail.w / naturalW, usableH / naturalH)))
     : 1;
+  // Convert the meter's on-screen height into scaled scene units, minus the
+  // empty gap below the vertically centred scene.
+  const gapBelow = Math.max(0, (usableH - naturalH * scale) / 2);
+  const ribbonBottom = Math.max(10, (METER_CLEARANCE - gapBelow) / scale);
 
   return (
     <div
@@ -69,6 +84,7 @@ export default function AntFarmViewport() {
       style={{
         width: "100%",
         height: "100%",
+        paddingTop: topInset,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -96,6 +112,7 @@ export default function AntFarmViewport() {
             tier={tier}
             width={sceneW}
             visibleWindow={strataWindow}
+            ribbonBottom={ribbonBottom}
             onArrive={() => {
               // Hook for SFX, particle bursts, achievement triggers, etc.
             }}

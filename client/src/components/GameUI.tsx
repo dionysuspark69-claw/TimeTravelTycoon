@@ -71,7 +71,7 @@ export function GameUI() {
 
       {/* Flat top bar */}
       <div className="absolute top-0 left-0 right-0 z-10 pointer-events-none" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="bg-black/75 backdrop-blur-sm border-b border-cyan-500/20 px-3 py-2 pointer-events-auto pr-28">
+        <div className="bg-black/75 backdrop-blur-sm border-b border-cyan-500/20 px-3 py-2 pointer-events-auto pr-28 md:pr-36">
           {/* Row 1: coins + cps */}
           <div className="flex items-baseline gap-2">
             <span className="text-white text-xl font-bold leading-none">{formatChronoValue(chronocoins)}</span>
@@ -89,7 +89,7 @@ export function GameUI() {
             )}
           </div>
           {/* Row 2: stats */}
-          <div className="flex items-center gap-3 mt-1">
+          <div className="flex items-center gap-2 sm:gap-3 mt-1 whitespace-nowrap">
             <span className="text-cyan-400 text-xs">Wait <span className="text-white font-semibold">{Math.floor(waitingCustomers)}</span></span>
             <span className="text-green-400 text-xs">Trip <span className="text-white font-semibold">{processingCustomers}</span></span>
             <span className="text-purple-400 text-xs">Done <span className="text-white font-semibold">{formatChronoValue(totalCustomersServed)}</span></span>
