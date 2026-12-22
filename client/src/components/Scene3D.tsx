@@ -7,6 +7,9 @@ import { TimeMachine } from "./TimeMachine";
 import { CharacterManager } from "./CharacterManager";
 import { Starfield } from "./Starfield";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
+// Bundled, because the default font comes from an outside site and the whole
+// scene stays blank until it arrives.
+import labelFont from "@fontsource/inter/files/inter-latin-400-normal.woff?url";
 
 function Scene() {
   const timeMachineCount = useIdleGame(state => state.timeMachineCount);
@@ -36,7 +39,7 @@ function Scene() {
       <group key={i} position={[x, 0, z]} scale={tier.scale}>
         <TimeMachine />
         {tier.count > 1 && (
-          <Text position={[0, 3.5, 0]} fontSize={0.4} color="#3498db" anchorX="center" anchorY="middle">
+          <Text font={labelFont} position={[0, 3.5, 0]} fontSize={0.4} color="#3498db" anchorX="center" anchorY="middle">
             x{tier.count}
           </Text>
         )}
