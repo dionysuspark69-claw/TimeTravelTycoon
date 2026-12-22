@@ -1,6 +1,6 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "./db";
 import { users, type User } from "@shared/schema";
 
@@ -16,6 +16,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL,
+        state: true, // ties the callback to the browser that started the sign-in
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
@@ -33,16 +34,23 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
             return done(null, existingUsers[0]);
           }
 
-          const newUsers = await db
-            .insert(users)
-            .values({
-              googleId,
-              email,
-              username,
-            })
-            .returning();
-
-          return done(null, newUsers[0]);
+          // Usernames are unique but display names aren't, so add a number when
+          // the name is taken rather than failing the sign-in.
+          for (let attempt = 0; attempt < 8; attempt++) {
+            const candidate = attempt === 0 ? username : `${username.slice(0, 44)} ${Math.floor(1000 + Math.random() * 9000)}`;
+            const [taken] = await db.select({ id: users.id }).from(users)
+              .where(sql`lower(${users.username}) = lower(${candidate})`).limit(1);
+            if (taken) continue;
+            const [created] = await db.insert(users)
+              .values({ googleId, email, username: candidate })
+              .onConflictDoNothing()
+              .returning();
+            if (created) return done(null, created);
+            // Lost a race: either this same Google account or the name got in first.
+            const [again] = await db.select().from(users).where(eq(users.googleId, googleId)).limit(1);
+            if (again) return done(null, again);
+          }
+          return done(new Error("Could not create an account"));
         } catch (error) {
           console.error("Google OAuth error:", error);
           return done(error as Error);
@@ -74,7 +82,7 @@ passport.deserializeUser(async (id: number, done) => {
       done(null, result[0]);
     } else {
       console.error("✗ User not found in database:", id);
-      done(new Error("User not found"));
+      done(null, false); // treat as signed out; an error here would break every request
     }
   } catch (error) {
     console.error("✗ Deserialize error:", error);

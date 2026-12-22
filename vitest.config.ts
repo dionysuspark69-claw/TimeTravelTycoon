@@ -6,6 +6,7 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Tests run in jsdom (the game stores touch localStorage / browser globals).
+// Server tests opt into the node environment with a comment at the top of the file.
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -16,6 +17,6 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["client/src/**/*.test.{ts,tsx}"],
+    include: ["client/src/**/*.test.{ts,tsx}", "server/**/*.test.ts"],
   },
 });

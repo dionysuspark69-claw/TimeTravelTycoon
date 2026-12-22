@@ -14,6 +14,8 @@ import { Toaster } from "./components/ui/sonner";
 import { useAuth } from "./lib/stores/useAuth";
 import { useSaveState } from "./lib/stores/useSaveState";
 import { useGameSave, hasLocalSave } from "./lib/hooks/useGameSave";
+import { useActiveTab } from "./lib/hooks/useActiveTab";
+import { downloadLocalSave, resetLocalProgress } from "./lib/localSave";
 import { NextGoalWidget } from "./components/NextGoalWidget";
 import { NewsTicker } from "./components/NewsTicker";
 import { PurchaseCelebration } from "./components/PurchaseCelebration";
@@ -43,6 +45,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
           >
             Reload Game
           </button>
+          <button className="px-4 py-2 text-sm text-cyan-200 underline" onClick={downloadLocalSave}>
+            Download a copy of my save
+          </button>
+          <button
+            className="px-4 py-2 text-sm text-gray-300 underline"
+            onClick={() => {
+              if (!window.confirm("This clears the game in this browser. If you're signed in, your account's save is loaded instead; if not, you start over. Continue?")) return;
+              resetLocalProgress();
+              window.location.reload();
+            }}
+          >
+            Still stuck? Clear this browser's copy
+          </button>
         </div>
       );
     }
@@ -57,9 +72,10 @@ function App() {
   const [showGame, setShowGame] = useState(localSaveExists);
 
   const { loading: authLoading, isAuthenticated } = useAuth();
-  const { hasLoadedOnce } = useSaveState();
+  const synced = useSaveState((s) => s.synced);
+  const isActiveTab = useActiveTab();
 
-  useGameSave();
+  useGameSave(isActiveTab);
 
   // Fire auth check exactly once on mount.
   useEffect(() => {
@@ -69,13 +85,13 @@ function App() {
   // For new users: show game once auth + server load resolve.
   useEffect(() => {
     if (localSaveExists) return; // already showing
-    if (!authLoading && (hasLoadedOnce || !isAuthenticated)) {
+    if (!authLoading && (synced || !isAuthenticated)) {
       setShowGame(true);
     }
-  }, [localSaveExists, authLoading, isAuthenticated, hasLoadedOnce]);
+  }, [localSaveExists, authLoading, isAuthenticated, synced]);
 
   // Hard fallback for new users: show game after 2s regardless of network state.
-  // Does NOT set hasLoadedOnce — server sync can still finish and apply the save.
+  // The account sync carries on and can still apply the save afterwards.
   useEffect(() => {
     if (localSaveExists) return;
     const fallback = setTimeout(() => setShowGame(true), 2000);
@@ -90,6 +106,18 @@ function App() {
     const t = setTimeout(() => setCanSkip(true), 1000);
     return () => clearTimeout(t);
   }, [showGame]);
+
+  if (!isActiveTab) {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center bg-gray-900 text-white gap-4 p-6 text-center">
+        <div className="text-2xl font-bold">ChronoTransit is open in another tab</div>
+        <div className="text-sm text-gray-300 max-w-md">Only one tab can run at a time, so your progress isn't overwritten.</div>
+        <button className="px-4 py-2 min-h-[44px] bg-cyan-700 rounded hover:bg-cyan-600" onClick={() => window.location.reload()}>
+          Play here
+        </button>
+      </div>
+    );
+  }
 
   if (!showGame) {
     return (

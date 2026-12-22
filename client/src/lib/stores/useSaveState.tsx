@@ -1,321 +1,272 @@
 import { create } from "zustand";
-
-let saveErrorToastShown = false;
-import { useIdleGame } from "./useIdleGame";
+import { toast } from "sonner";
+import { TIME_PERIODS, useIdleGame } from "./useIdleGame";
 import { useManagers } from "./useManagers";
 import { useAchievements } from "./useAchievements";
 import { useArtifacts } from "./useArtifacts";
 import { useMissions } from "./useMissions";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { useManagerPerks } from "./useManagerPerks";
-import { toast } from "sonner";
+import { claimLocalSave } from "../localSave";
 import { saveDebugLog, getSaveDebugLog, downloadSaveDebugLog } from "../logging/logger";
-import { validateAndSanitizeGameState, validateAndSanitizeProfileState, type GameStateSchema } from "../savevalidation";
+import { validateAndSanitizeGameState, validateAndSanitizeProfileState } from "../savevalidation";
+
+const REQUEST_TIMEOUT_MS = 8000;
+// Browsers reject keepalive requests with a larger body.
+const KEEPALIVE_LIMIT_BYTES = 60_000;
+
+let saveErrorToastShown = false;
+let inFlight: Promise<boolean> | null = null;
 
 interface SaveState {
   isSaving: boolean;
   lastSaved: Date | null;
-  hasLoadedOnce: boolean;
-  setIsSaving: (isSaving: boolean) => void;
-  setLastSaved: (date: Date | null) => void;
-  setHasLoadedOnce: (hasLoaded: boolean) => void;
-  saveGame: () => Promise<void>;
-  saveProfile: () => Promise<void>;
-  loadGame: (localLastPlayTime?: number) => Promise<boolean>;
-  loadProfile: () => Promise<void>;
+  // True once the account's save has been read (or confirmed not to exist).
+  synced: boolean;
+  // The server revision this browser's progress is based on.
+  revision: number;
+  // Reconciles this browser with the account. Safe to call again after a failure.
+  sync: (userId: number) => Promise<void>;
+  // Resolves to true only if the server confirmed the save.
+  saveGame: (options?: { leaving?: boolean }) => Promise<boolean>;
 }
 
-export const useSaveState = create<SaveState>((set, get) => ({
-  isSaving: false,
-  lastSaved: null,
-  hasLoadedOnce: false,
-  setIsSaving: (isSaving) => set({ isSaving }),
-  setLastSaved: (date) => set({ lastSaved: date }),
-  setHasLoadedOnce: (hasLoaded) => set({ hasLoadedOnce: hasLoaded }),
+function collectGame() {
+  const state = useIdleGame.getState();
+  return {
+    chronocoins: state.chronocoins,
+    totalEarned: state.totalEarned,
+    totalTripsCompleted: state.totalTripsCompleted,
+    totalManagerUpgrades: state.totalManagerUpgrades,
+    totalCustomersServed: state.totalCustomersServed,
+    timeMachineLevel: state.timeMachineLevel,
+    timeMachineCapacity: state.timeMachineCapacity,
+    timeMachineSpeed: state.timeMachineSpeed,
+    timeMachineCount: state.timeMachineCount,
+    customerGenerationRate: state.customerGenerationRate,
+    queueSize: state.queueSize,
+    boardingSpeed: state.boardingSpeed,
+    vipChance: state.vipChance,
+    turnaroundTime: state.turnaroundTime,
+    artifactScanner: state.artifactScanner,
+    offlineInfra: state.offlineInfra,
+    autoDispatch: state.autoDispatch,
+    eraExpertise: state.eraExpertise,
+    waitingCustomers: state.waitingCustomers,
+    processingCustomers: state.processingCustomers,
+    nextCustomerId: state.nextCustomerId,
+    unlockedDestinations: state.unlockedDestinations,
+    currentDestination: state.currentDestination,
+    prestigeLevel: state.prestigeLevel,
+    prestigePoints: state.prestigePoints,
+    tutorialShown: state.tutorialShown,
+    lastPlayTime: state.lastPlayTime,
+    coinsPerSecond: state.coinsPerSecond,
+  };
+}
 
-  saveGame: async () => {
+function collectProfile() {
+  const managers = useManagers.getState();
+  const achievements = useAchievements.getState();
+  const artifacts = useArtifacts.getState();
+  const missions = useMissions.getState();
+  const prestigePerks = usePrestigePerks.getState();
+  const managerPerks = useManagerPerks.getState();
+
+  return {
+    managers: managers.managers,
+    compoundInterestBonus: managers.compoundInterestBonus,
+    unlockedAchievements: achievements.unlockedAchievements,
+    claimedAchievements: achievements.claimedAchievements,
+    artifactDiscoveries: artifacts.discoveries,
+    artifactTotalDrops: artifacts.totalDrops,
+    missions: missions.missions,
+    completedMissionIds: missions.completedMissionIds,
+    nextMissionId: missions.nextMissionId,
+    missionStreak: missions.missionStreak,
+    lastMissionCompletedAt: missions.lastMissionCompletedAt,
+    rerollsAvailable: missions.rerollsAvailable,
+    prestigePerkChoices: prestigePerks.chosenPerks,
+    managerPerkChoices: managerPerks.choices,
+  };
+}
+
+function applyGame(raw: unknown) {
+  const gs = validateAndSanitizeGameState(raw, TIME_PERIODS.map((t) => t.id));
+  useIdleGame.setState({
+    chronocoins: gs.chronocoins,
+    totalEarned: gs.totalEarned,
+    totalTripsCompleted: gs.totalTripsCompleted,
+    totalManagerUpgrades: gs.totalManagerUpgrades,
+    totalCustomersServed: gs.totalCustomersServed,
+    timeMachineLevel: gs.timeMachineLevel,
+    timeMachineCapacity: gs.timeMachineCapacity,
+    timeMachineSpeed: gs.timeMachineSpeed,
+    timeMachineCount: gs.timeMachineCount,
+    customerGenerationRate: gs.customerGenerationRate,
+    queueSize: gs.queueSize,
+    boardingSpeed: gs.boardingSpeed,
+    vipChance: gs.vipChance,
+    turnaroundTime: gs.turnaroundTime,
+    artifactScanner: gs.artifactScanner,
+    offlineInfra: gs.offlineInfra,
+    autoDispatch: gs.autoDispatch,
+    eraExpertise: gs.eraExpertise,
+    waitingCustomers: 0,
+    processingCustomers: 0,
+    tripEndTime: null,
+    customerEntities: [],
+    nextCustomerId: gs.nextCustomerId,
+    unlockedDestinations: gs.unlockedDestinations,
+    currentDestination: gs.currentDestination ?? undefined,
+    prestigeLevel: gs.prestigeLevel,
+    prestigePoints: gs.prestigePoints,
+    tutorialShown: gs.tutorialShown || useIdleGame.getState().tutorialShown,
+    lastPlayTime: gs.lastPlayTime || Date.now(),
+    coinsPerSecond: gs.coinsPerSecond,
+  });
+}
+
+// Replaces every field, so nothing from the previous state is mixed in.
+function applyProfile(raw: unknown) {
+  const ps = validateAndSanitizeProfileState(raw);
+  useManagers.setState({ managers: ps.managers, compoundInterestBonus: ps.compoundInterestBonus });
+  useAchievements.setState({ unlockedAchievements: ps.unlockedAchievements, claimedAchievements: ps.claimedAchievements });
+  useArtifacts.setState({ discoveries: ps.artifactDiscoveries, totalDrops: ps.artifactTotalDrops });
+  useMissions.setState({
+    missions: ps.missions,
+    completedMissionIds: ps.completedMissionIds,
+    nextMissionId: ps.nextMissionId,
+    missionStreak: ps.missionStreak,
+    lastMissionCompletedAt: ps.lastMissionCompletedAt,
+    rerollsAvailable: ps.rerollsAvailable,
+  });
+  useMissions.getState().initializeMissions();
+  usePrestigePerks.setState({ chosenPerks: ps.prestigePerkChoices });
+  useManagerPerks.setState({ choices: ps.managerPerkChoices });
+}
+
+// Progress (prestige level, then lifetime earnings) beats recency: a brand-new
+// session always has a newer timestamp than a real save, so "newest wins" would
+// let a fresh game wipe months of progress.
+export function serverIsAhead(server: any, local: any): boolean {
+  const n = (v: unknown) => Number(v) || 0;
+  if (n(server.prestigeLevel) !== n(local.prestigeLevel)) return n(server.prestigeLevel) > n(local.prestigeLevel);
+  if (n(server.totalEarned) !== n(local.totalEarned)) return n(server.totalEarned) > n(local.totalEarned);
+  return n(server.lastPlayTime) > n(local.lastPlayTime);
+}
+
+async function fetchServerSave(): Promise<{ game: any | null; profile: any | null; revision: number }> {
+  const response = await fetch("/api/load", { credentials: "include", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const data = await response.json().catch(() => null);
+  if (response.status === 404) return { game: null, profile: null, revision: Number(data?.revision) || 0 };
+  if (!response.ok || !data?.gameState) throw new Error(`Load failed (${response.status})`);
+  return { game: data.gameState, profile: data.profileState ?? null, revision: Number(data.revision) || 0 };
+}
+
+// Adopts whichever side has more progress. Returns true if that was the server.
+async function reconcile(): Promise<{ applied: boolean; revision: number }> {
+  const server = await fetchServerSave();
+  const applied = server.game !== null && serverIsAhead(server.game, useIdleGame.getState());
+  if (applied) {
+    applyGame(server.game);
+    if (server.profile) applyProfile(server.profile);
+  }
+  saveDebugLog(`Sync: ${applied ? "using account save" : "keeping this browser's save"} (revision ${server.revision})`);
+  return { applied, revision: server.revision };
+}
+
+function reportSaveError(message: string) {
+  if (saveErrorToastShown) return;
+  saveErrorToastShown = true;
+  const reset = () => { saveErrorToastShown = false; };
+  toast.error(message, {
+    duration: 8000,
+    onDismiss: reset,
+    onAutoClose: reset,
+  });
+}
+
+export const useSaveState = create<SaveState>((set, get) => {
+  let syncing = false;
+
+  const attemptSave = async (leaving: boolean): Promise<boolean> => {
+    set({ isSaving: true });
+    let signedOut = false;
     try {
-      set({ isSaving: true });
-      const state = useIdleGame.getState();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const body = JSON.stringify({
+          gameState: collectGame(),
+          profileState: collectProfile(),
+          baseRevision: get().revision,
+        });
+        const response = await fetch("/api/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body,
+          keepalive: leaving && new Blob([body]).size < KEEPALIVE_LIMIT_BYTES,
+        });
+        if (response.ok) {
+          const { revision } = await response.json();
+          set({ lastSaved: new Date(), revision: Number(revision) || 0 });
+          return true;
+        }
+        signedOut = response.status === 401;
+        if (response.status !== 409) throw new Error(`Save failed (${response.status})`);
 
-      const gameState = {
-        chronocoins: state.chronocoins,
-        totalEarned: state.totalEarned,
-        totalTripsCompleted: state.totalTripsCompleted,
-        totalManagerUpgrades: state.totalManagerUpgrades,
-        totalCustomersServed: state.totalCustomersServed,
-        timeMachineLevel: state.timeMachineLevel,
-        timeMachineCapacity: state.timeMachineCapacity,
-        timeMachineSpeed: state.timeMachineSpeed,
-        timeMachineCount: state.timeMachineCount,
-        customerGenerationRate: state.customerGenerationRate,
-        queueSize: state.queueSize,
-        boardingSpeed: state.boardingSpeed,
-        vipChance: state.vipChance,
-        turnaroundTime: state.turnaroundTime,
-        artifactScanner: state.artifactScanner,
-        offlineInfra: state.offlineInfra,
-        autoDispatch: state.autoDispatch,
-        eraExpertise: state.eraExpertise,
-        waitingCustomers: state.waitingCustomers,
-        processingCustomers: state.processingCustomers,
-        nextCustomerId: state.nextCustomerId,
-        unlockedDestinations: state.unlockedDestinations,
-        currentDestination: state.currentDestination,
-        prestigeLevel: state.prestigeLevel,
-        prestigePoints: state.prestigePoints,
-        tutorialShown: state.tutorialShown,
-        lastPlayTime: state.lastPlayTime,
-        coinsPerSecond: state.coinsPerSecond,
-      };
-
-      const response = await fetch("/api/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ gameState }),
-      });
-
-      if (response.status === 409) {
-        // Server refused because this client's state would erase real
-        // progress (fresh game racing a real save). Adopt the server save.
-        saveDebugLog("Save rejected as regressive — applying server save instead", "WARN");
-        await get().loadGame(0);
-        await get().loadProfile();
-        return;
+        // Another device or tab saved since we last looked.
+        const { applied, revision } = await reconcile();
+        set({ revision });
+        if (applied) {
+          toast.info("Loaded newer progress from another device.");
+          return true;
+        }
       }
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || "Failed to save game");
-      }
-
-      set({ lastSaved: new Date() });
+      throw new Error("Save kept conflicting");
     } catch (error) {
       console.error("Error saving game:", error);
-      if (!saveErrorToastShown) {
-        saveErrorToastShown = true;
-        toast.error("Auto-save failed. Progress may not be saved.", {
-          duration: 8000,
-          onDismiss: () => { saveErrorToastShown = false; },
-          onAutoClose: () => { saveErrorToastShown = false; },
-        });
-      }
+      if (!leaving) reportSaveError(signedOut
+        ? "You've been signed out, so progress is only kept in this browser. Sign in again to save it to your account."
+        : "Auto-save failed. Progress is kept in this browser and will be retried.");
+      return false;
     } finally {
       set({ isSaving: false });
     }
-  },
+  };
 
-  saveProfile: async () => {
-    try {
-      const managers = useManagers.getState();
-      const achievements = useAchievements.getState();
-      const artifacts = useArtifacts.getState();
-      const missions = useMissions.getState();
-      const prestigePerks = usePrestigePerks.getState();
-      const managerPerks = useManagerPerks.getState();
+  return {
+    isSaving: false,
+    lastSaved: null,
+    synced: false,
+    revision: 0,
 
-      const profileState = {
-        managers: managers.managers,
-        compoundInterestBonus: managers.compoundInterestBonus,
-        unlockedAchievements: achievements.unlockedAchievements,
-        claimedAchievements: achievements.claimedAchievements,
-        artifactDiscoveries: artifacts.discoveries,
-        artifactTotalDrops: artifacts.totalDrops,
-        missions: missions.missions,
-        completedMissionIds: missions.completedMissionIds,
-        nextMissionId: missions.nextMissionId,
-        missionStreak: missions.missionStreak,
-        lastMissionCompletedAt: missions.lastMissionCompletedAt,
-        rerollsAvailable: missions.rerollsAvailable,
-        prestigePerkChoices: prestigePerks.chosenPerks,
-        managerPerkChoices: managerPerks.choices,
-      };
-
-      await fetch("/api/save-profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ profileState }),
-      });
-    } catch (error) {
-      console.error("Error saving profile:", error);
-    }
-  },
-
-  // Loads game state from server. Returns true if server data was applied.
-  // Pass localLastPlayTime to skip overwriting if local state is already newer.
-  loadGame: async (localLastPlayTime = 0): Promise<boolean> => {
-    try {
-      saveDebugLog("Starting loadGame()", "INFO");
-      const controller = new AbortController();
-      const loadTimeout = setTimeout(() => controller.abort(), 8000);
-      const response = await fetch("/api/load", {
-        credentials: "include",
-        signal: controller.signal,
-      });
-
-      saveDebugLog(`Load response status: ${response.status}`, "DEBUG");
-
-      if (!response.ok) {
-        clearTimeout(loadTimeout);
-        if (response.status === 404) {
-          saveDebugLog("No save found on server (404)", "INFO");
-        } else {
-          saveDebugLog(`Load HTTP error: ${response.status}`, "WARN");
-        }
-        return false;
+    sync: async (userId) => {
+      if (syncing || get().synced) return;
+      syncing = true;
+      try {
+        await claimLocalSave(userId);
+        const { revision } = await reconcile();
+        set({ revision, synced: true });
+      } catch (error) {
+        // Leave this browser's progress alone; the caller retries.
+        saveDebugLog(`Sync failed: ${error instanceof Error ? error.message : String(error)}`, "ERROR");
+      } finally {
+        syncing = false;
       }
+    },
 
-      const data = await response.json();
-      clearTimeout(loadTimeout);
-
-      if (!data?.gameState) {
-        saveDebugLog("Malformed response: missing gameState", "WARN");
-        return false;
-      }
-
-      // Decide which save wins. Progress (prestige level, then lifetime
-      // earnings) beats recency: a brand-new session always has a newer
-      // timestamp than a real save, so "newest wins" would let a fresh game
-      // wipe months of progress. localLastPlayTime === 0 forces server apply.
-      if (localLastPlayTime > 0) {
-        const local = useIdleGame.getState();
-        const localPrestige = Number(local.prestigeLevel) || 0;
-        const localEarned = Number(local.totalEarned) || 0;
-        const serverPrestige = Number(data.gameState.prestigeLevel) || 0;
-        const serverEarned = Number(data.gameState.totalEarned) || 0;
-        const serverLastPlay: number = data.gameState.lastPlayTime || 0;
-
-        const serverWins =
-          serverPrestige > localPrestige ||
-          (serverPrestige === localPrestige &&
-            (serverEarned > localEarned ||
-              (serverEarned === localEarned && serverLastPlay > localLastPlayTime)));
-
-        if (!serverWins) {
-          saveDebugLog(
-            `Keeping local state (prestige ${localPrestige}, earned ${localEarned}) over server (prestige ${serverPrestige}, earned ${serverEarned})`,
-            "INFO"
-          );
-          return false;
-        }
-      }
-
-      const validated = validateAndSanitizeGameState(data.gameState);
-      if ((validated as any)._validationIssues) {
-        saveDebugLog("Validation issues:", "WARN", (validated as any)._validationIssues);
-      }
-
-      const gs = validated as GameStateSchema;
-      useIdleGame.setState({
-        chronocoins: gs.chronocoins,
-        totalEarned: gs.totalEarned,
-        totalTripsCompleted: gs.totalTripsCompleted,
-        totalManagerUpgrades: gs.totalManagerUpgrades,
-        totalCustomersServed: gs.totalCustomersServed,
-        timeMachineLevel: gs.timeMachineLevel,
-        timeMachineCapacity: gs.timeMachineCapacity,
-        timeMachineSpeed: gs.timeMachineSpeed,
-        timeMachineCount: gs.timeMachineCount,
-        customerGenerationRate: gs.customerGenerationRate,
-        queueSize: gs.queueSize,
-        boardingSpeed: gs.boardingSpeed,
-        vipChance: gs.vipChance,
-        turnaroundTime: gs.turnaroundTime,
-        artifactScanner: gs.artifactScanner,
-        offlineInfra: gs.offlineInfra,
-        autoDispatch: gs.autoDispatch,
-        eraExpertise: gs.eraExpertise,
-        waitingCustomers: 0,
-        processingCustomers: 0,
-        tripEndTime: null,
-        customerEntities: [],
-        nextCustomerId: gs.nextCustomerId,
-        unlockedDestinations: gs.unlockedDestinations,
-        currentDestination: gs.currentDestination ?? undefined,
-        prestigeLevel: gs.prestigeLevel,
-        prestigePoints: gs.prestigePoints,
-        tutorialShown: gs.tutorialShown || useIdleGame.getState().tutorialShown,
-        lastPlayTime: gs.lastPlayTime || Date.now(),
-        coinsPerSecond: gs.coinsPerSecond,
-      });
-
-      saveDebugLog("loadGame() applied server state", "INFO");
-      return true;
-    } catch (error) {
-      saveDebugLog(`loadGame() failed: ${error instanceof Error ? error.message : String(error)}`, "ERROR");
-      // On any error, keep current state — do not overwrite with defaults.
-      return false;
-    }
-  },
-
-  // Loads profile state from server and applies it.
-  loadProfile: async (): Promise<void> => {
-    try {
-      saveDebugLog("Starting loadProfile()", "INFO");
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      const response = await fetch("/api/load-profile", {
-        credentials: "include",
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        clearTimeout(timeout);
-        saveDebugLog(`Load profile HTTP ${response.status}`, response.status === 404 ? "INFO" : "WARN");
-        return;
-      }
-
-      const data = await response.json();
-      clearTimeout(timeout);
-      if (!data?.profileState) {
-        saveDebugLog("Profile payload missing profileState", "WARN");
-        return;
-      }
-
-      const validated = validateAndSanitizeProfileState(data.profileState);
-      if ((validated as any)._validationIssues) {
-        saveDebugLog("Profile validation issues:", "WARN", (validated as any)._validationIssues);
-      }
-
-      const ps = validated;
-      if (Object.keys(ps.managers).length > 0) {
-        useManagers.setState({ managers: ps.managers, compoundInterestBonus: ps.compoundInterestBonus || 0 });
-      }
-      if (ps.unlockedAchievements?.length > 0 || ps.claimedAchievements?.length > 0) {
-        useAchievements.setState({ unlockedAchievements: ps.unlockedAchievements || [], claimedAchievements: ps.claimedAchievements || [] });
-      }
-      if (ps.artifactDiscoveries?.length > 0) {
-        useArtifacts.setState({ discoveries: ps.artifactDiscoveries, totalDrops: ps.artifactTotalDrops || 0 });
-      }
-      if (ps.missions?.length > 0) {
-        useMissions.setState({
-          missions: ps.missions,
-          completedMissionIds: ps.completedMissionIds || [],
-          nextMissionId: ps.nextMissionId || 0,
-          missionStreak: ps.missionStreak || 0,
-          lastMissionCompletedAt: ps.lastMissionCompletedAt || 0,
-          rerollsAvailable: ps.rerollsAvailable ?? 1,
-        });
-      }
-      if (ps.prestigePerkChoices && Object.keys(ps.prestigePerkChoices).length > 0) {
-        usePrestigePerks.setState({ chosenPerks: ps.prestigePerkChoices });
-      }
-      if (ps.managerPerkChoices && Object.keys(ps.managerPerkChoices).length > 0) {
-        useManagerPerks.setState({ choices: ps.managerPerkChoices });
-      }
-      saveDebugLog("loadProfile() applied server profile", "INFO");
-    } catch (error) {
-      saveDebugLog(`loadProfile() failed: ${error instanceof Error ? error.message : String(error)}`, "ERROR");
-      // On error, keep current state — do not overwrite.
-    }
-  },
-}));
+    saveGame: ({ leaving = false } = {}) => {
+      if (!get().synced) return Promise.resolve(false);
+      // One at a time, or our own overlapping saves would conflict.
+      inFlight ??= attemptSave(leaving).finally(() => { inFlight = null; });
+      return inFlight;
+    },
+  };
+});
 
 // Expose debug utilities on window for dev/debugging
 if (typeof window !== "undefined") {
   (window as any).getSaveDebugLog = getSaveDebugLog;
-  (window as any).clearSaveDebugLog = () => { /* clearSaveDebugLog removed */ };
   (window as any).downloadSaveDebugLog = downloadSaveDebugLog;
 }

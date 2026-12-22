@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import { toast } from "sonner";
+import { resetLocalProgress } from "../localSave";
+import { useSaveState } from "./useSaveState";
 
 export interface User {
   id: number;
@@ -86,11 +89,20 @@ export const useAuth = create<AuthState>((set) => ({
 
   logout: async () => {
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      const saved = await useSaveState.getState().saveGame();
+      if (!saved && !window.confirm(
+        "Your latest progress couldn't be saved to your account. Sign out anyway and lose it?"
+      )) return;
+      const response = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      if (!response.ok) throw new Error(`Logout failed (${response.status})`);
+      // Clear the user first: that stops autosave before progress is reset.
       set({ user: null, isAuthenticated: false });
+      useSaveState.setState({ synced: false });
+      resetLocalProgress();
       window.location.reload();
     } catch (error) {
       console.error("Error logging out:", error);
+      toast.error("Couldn't sign out. Please try again.");
     }
   },
 }));

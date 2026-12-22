@@ -67,12 +67,30 @@ export async function buildApp() {
         maxAge: 30 * 24 * 60 * 60 * 1000,
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        sameSite: "lax", // the game and API share an origin
         path: "/",
       },
       proxy: true,
     }),
   );
+
+  // Refuse state-changing requests that another website sends on a player's behalf.
+  app.use((req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    const origin = req.get("origin");
+    let sameHost = true;
+    if (origin) {
+      try {
+        sameHost = new URL(origin).host === (req.get("x-forwarded-host") || req.get("host"));
+      } catch {
+        sameHost = false; // includes the literal "null" origin
+      }
+    }
+    if (!sameHost || req.get("sec-fetch-site") === "cross-site") {
+      return res.status(403).json({ message: "Cross-site request refused" });
+    }
+    next();
+  });
 
   app.use(passport.initialize());
   app.use(passport.session());
@@ -88,7 +106,8 @@ export async function buildApp() {
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // Server-side failures can carry SQL or internals; only client errors are safe to echo.
+    const message = status < 500 && err.message ? err.message : "Internal Server Error";
     console.error("Request error:", err);
     res.status(status).json({ message });
   });
