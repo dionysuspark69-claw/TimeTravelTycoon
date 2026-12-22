@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useAuth } from "../stores/useAuth";
 import { useSaveState } from "../stores/useSaveState";
-import { useIdleGame } from "../stores/useIdleGame";
+
+const AUTOSAVE_MS = 15_000;
 
 // Returns true if the browser has a persisted game save in localStorage.
 // Checked synchronously so we can decide before the first render.
@@ -17,76 +18,30 @@ export function hasLocalSave(): boolean {
   }
 }
 
-export function useGameSave() {
-  const { isAuthenticated } = useAuth();
-  const { isSaving, lastSaved, hasLoadedOnce, setHasLoadedOnce } = useSaveState();
-  const hasSynced = useRef(false);
+// active is false once another tab has taken over the game.
+export function useGameSave(active: boolean) {
+  const userId = useAuth((s) => s.user?.id);
 
-  // If there's already a local save, unblock autosave immediately — no need to
-  // wait for network before the player's progress can be preserved.
   useEffect(() => {
-    if (hasLocalSave() && !hasLoadedOnce) {
-      setHasLoadedOnce(true);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Background server sync: runs once after authentication resolves.
-  // Applies server save only when it's newer than the current local state.
-  useEffect(() => {
-    if (!isAuthenticated || hasSynced.current) return;
-    hasSynced.current = true;
-
-    const doSync = async () => {
-      // Snapshot local lastPlayTime before the async fetch so we compare against
-      // the state that was actually in memory when sync started.
-      const localLastPlayTime = useIdleGame.getState().lastPlayTime || 0;
-
-      const hardCap = setTimeout(() => {
-        console.warn("Server sync hard cap hit");
-        setHasLoadedOnce(true);
-      }, 10000);
-
-      try {
-        useIdleGame.getState().calculateOfflineEarnings();
-        const gameApplied = await useSaveState.getState().loadGame(localLastPlayTime);
-        // Only sync profile when the game state came from the server — keeps
-        // game + profile in the same logical snapshot.
-        if (gameApplied) {
-          await useSaveState.getState().loadProfile();
-        }
-      } catch (e) {
-        console.error("Server sync failed:", e);
-      } finally {
-        clearTimeout(hardCap);
-        setHasLoadedOnce(true);
-      }
+    if (!active || userId === undefined) return;
+    // The first tick syncs with the account; saving only starts once that has
+    // succeeded, so an outage can never lead to uploading over unseen progress.
+    const tick = () => {
+      const { synced, sync, saveGame } = useSaveState.getState();
+      void (synced ? saveGame() : sync(userId));
     };
+    tick();
+    const interval = setInterval(tick, AUTOSAVE_MS);
 
-    doSync();
-  }, [isAuthenticated, setHasLoadedOnce]);
-
-  // Periodic autosave — only starts once hasLoadedOnce is true.
-  useEffect(() => {
-    if (!isAuthenticated || !hasLoadedOnce) return;
-
-    const coreInterval = setInterval(() => {
-      useSaveState.getState().saveGame();
-    }, 15000);
-
-    const profileInterval = setInterval(() => {
-      useSaveState.getState().saveProfile();
-    }, 60000);
-
+    // On return, this also notices progress made on another device meanwhile.
+    const onVisibility = () => {
+      if (!document.hidden) tick();
+      else if (useSaveState.getState().synced) void useSaveState.getState().saveGame({ leaving: true });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      clearInterval(coreInterval);
-      clearInterval(profileInterval);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isAuthenticated, hasLoadedOnce]);
-
-  return {
-    saveGame: useSaveState.getState().saveGame,
-    loadGame: useSaveState.getState().loadGame,
-    isSaving,
-    lastSaved,
-  };
+  }, [active, userId]);
 }

@@ -20,4 +20,4 @@ jobs:
       - name: Tests
         run: npm test
       - name: Build
-        run: npx vite build
+        run: npm run vercel-build

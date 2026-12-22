@@ -28,6 +28,7 @@ export interface GameStateSchema {
   // Note: waitingCustomers, processingCustomers, customerEntities, tripEndTime are runtime-only; do not restore
 }
 
+// Must match a brand-new game: every upgrade is a level that starts at 1.
 const DEFAULT_GAME_STATE: GameStateSchema = {
   chronocoins: 0,
   totalEarned: 0,
@@ -41,15 +42,15 @@ const DEFAULT_GAME_STATE: GameStateSchema = {
   customerGenerationRate: 1,
   queueSize: 1,
   boardingSpeed: 1,
-  vipChance: 0.05,
-  turnaroundTime: 10,
-  artifactScanner: 0,
+  vipChance: 1,
+  turnaroundTime: 1,
+  artifactScanner: 1,
   offlineInfra: 1,
-  autoDispatch: 0,
+  autoDispatch: 1,
   eraExpertise: 1,
   nextCustomerId: 0,
-  unlockedDestinations: [],
-  currentDestination: null,
+  unlockedDestinations: ["dinosaur"],
+  currentDestination: "dinosaur",
   prestigeLevel: 0,
   prestigePoints: 0,
   tutorialShown: false,
@@ -58,7 +59,7 @@ const DEFAULT_GAME_STATE: GameStateSchema = {
 };
 
 function isNumber(value: any, positive = false): boolean {
-  return typeof value === "number" && (!positive || value >= 0);
+  return typeof value === "number" && Number.isFinite(value) && (!positive || value >= 0);
 }
 
 function isString(value: any): boolean {
@@ -78,7 +79,7 @@ function isArray(value: any): boolean {
  * - If valid, returns the state with missing fields defaulted.
  * - If corrupt beyond repair, returns DEFAULT_GAME_STATE and logs issues.
  */
-export function validateAndSanitizeGameState(raw: any): GameStateSchema {
+export function validateAndSanitizeGameState(raw: any, knownEras?: readonly string[]): GameStateSchema {
   const issues: string[] = [];
   const sanitized: any = { ...DEFAULT_GAME_STATE };
 
@@ -99,48 +100,28 @@ export function validateAndSanitizeGameState(raw: any): GameStateSchema {
     }
   };
 
-  assign("chronocoins", isNumber, DEFAULT_GAME_STATE.chronocoins);
-  assign("totalEarned", isNumber, DEFAULT_GAME_STATE.totalEarned);
-  assign("totalTripsCompleted", isNumber, DEFAULT_GAME_STATE.totalTripsCompleted);
-  assign("totalManagerUpgrades", isNumber, DEFAULT_GAME_STATE.totalManagerUpgrades);
-  assign("totalCustomersServed", isNumber, DEFAULT_GAME_STATE.totalCustomersServed);
-  assign("timeMachineLevel", (v) => isNumber(v) && v >= 1 && v <= 1000, DEFAULT_GAME_STATE.timeMachineLevel);
-  assign("timeMachineCapacity", isNumber, DEFAULT_GAME_STATE.timeMachineCapacity);
-  assign("timeMachineSpeed", isNumber, DEFAULT_GAME_STATE.timeMachineSpeed);
-  assign("timeMachineCount", isNumber, DEFAULT_GAME_STATE.timeMachineCount);
-  assign("customerGenerationRate", isNumber, DEFAULT_GAME_STATE.customerGenerationRate);
-  assign("queueSize", isNumber, DEFAULT_GAME_STATE.queueSize);
-  assign("boardingSpeed", isNumber, DEFAULT_GAME_STATE.boardingSpeed);
-  assign("vipChance", (v) => isNumber(v) && v >= 0 && v <= 1, DEFAULT_GAME_STATE.vipChance);
-  assign("turnaroundTime", isNumber, DEFAULT_GAME_STATE.turnaroundTime);
-  assign("artifactScanner", isNumber, DEFAULT_GAME_STATE.artifactScanner);
-  assign("offlineInfra", isNumber, DEFAULT_GAME_STATE.offlineInfra);
-  assign("autoDispatch", isNumber, DEFAULT_GAME_STATE.autoDispatch);
-  assign("eraExpertise", isNumber, DEFAULT_GAME_STATE.eraExpertise);
-  assign("nextCustomerId", isNumber, DEFAULT_GAME_STATE.nextCustomerId);
-  assign("prestigeLevel", isNumber, DEFAULT_GAME_STATE.prestigeLevel);
-  assign("prestigePoints", isNumber, DEFAULT_GAME_STATE.prestigePoints);
+  const isCount = (v: any) => isNumber(v, true);
+  for (const key of ["chronocoins", "totalEarned", "totalTripsCompleted", "totalManagerUpgrades",
+    "totalCustomersServed", "nextCustomerId", "prestigeLevel", "prestigePoints", "coinsPerSecond"] as const) {
+    assign(key, isCount, DEFAULT_GAME_STATE[key]);
+  }
+  // Upgrade levels have no upper limit in the game, so none is applied here.
+  for (const key of ["timeMachineLevel", "timeMachineCapacity", "timeMachineSpeed", "timeMachineCount",
+    "customerGenerationRate", "queueSize", "boardingSpeed", "vipChance", "turnaroundTime",
+    "artifactScanner", "offlineInfra", "autoDispatch", "eraExpertise"] as const) {
+    assign(key, isCount, DEFAULT_GAME_STATE[key]);
+    sanitized[key] = Math.max(1, sanitized[key]);
+  }
   assign("tutorialShown", isBoolean, DEFAULT_GAME_STATE.tutorialShown);
-  assign("lastPlayTime", isNumber, DEFAULT_GAME_STATE.lastPlayTime);
-  assign("coinsPerSecond", isNumber, DEFAULT_GAME_STATE.coinsPerSecond);
+  assign("lastPlayTime", isCount, Date.now());
 
-  // Arrays
-  if (raw.hasOwnProperty("unlockedDestinations") && isArray(raw.unlockedDestinations)) {
-    sanitized.unlockedDestinations = raw.unlockedDestinations.filter(isString);
-  } else {
-    sanitized.unlockedDestinations = DEFAULT_GAME_STATE.unlockedDestinations;
-    if (raw.hasOwnProperty("unlockedDestinations")) issues.push("unlockedDestinations not an array; resetting");
-  }
-
-  // currentDestination can be string or null
-  if (raw.hasOwnProperty("currentDestination")) {
-    if (raw.currentDestination === null || isString(raw.currentDestination)) {
-      sanitized.currentDestination = raw.currentDestination;
-    } else {
-      issues.push("currentDestination invalid type; using null");
-      sanitized.currentDestination = null;
-    }
-  }
+  const isEra = (v: any) => isString(v) && (!knownEras || knownEras.includes(v));
+  const eras = isArray(raw.unlockedDestinations) ? raw.unlockedDestinations.filter(isEra) : [];
+  if (raw.unlockedDestinations !== undefined && eras.length === 0) issues.push("unlockedDestinations invalid; resetting");
+  sanitized.unlockedDestinations = eras.length > 0 ? Array.from(new Set(eras)) : [...DEFAULT_GAME_STATE.unlockedDestinations];
+  sanitized.currentDestination = sanitized.unlockedDestinations.includes(raw.currentDestination)
+    ? raw.currentDestination
+    : sanitized.unlockedDestinations[sanitized.unlockedDestinations.length - 1];
 
   if (issues.length > 0) {
     sanitized._validationIssues = issues;
@@ -182,7 +163,9 @@ export function validateAndSanitizeProfileState(raw: any): any {
 
   // managers: object with numeric keys, values any (but we just pass through)
   if (raw.managers && typeof raw.managers === "object" && !Array.isArray(raw.managers)) {
-    sanitized.managers = raw.managers;
+    sanitized.managers = Object.fromEntries(
+      Object.entries(raw.managers).filter(([, level]) => isNumber(level, true))
+    );
   } else if (raw.managers) {
     issues.push("managers invalid; using {}");
     sanitized.managers = {};
@@ -209,7 +192,9 @@ export function validateAndSanitizeProfileState(raw: any): any {
   }
 
   if (isArray(raw.missions)) {
-    sanitized.missions = raw.missions;
+    sanitized.missions = raw.missions.filter(
+      (m: any) => m && typeof m === "object" && isString(m.id) && isString(m.type) && isNumber(m.target)
+    );
   }
   if (isArray(raw.completedMissionIds)) {
     // Trim to last 200 — older IDs are never needed (active missions always have fresh IDs).
@@ -228,7 +213,7 @@ export function validateAndSanitizeProfileState(raw: any): any {
     sanitized.lastMissionCompletedAt = raw.lastMissionCompletedAt;
   }
   if (raw.rerollsAvailable !== undefined) {
-    sanitized.rerollsAvailable = Number(raw.rerollsAvailable) || 1;
+    sanitized.rerollsAvailable = isNumber(raw.rerollsAvailable, true) ? raw.rerollsAvailable : 1;
   }
 
   if (raw.prestigePerkChoices && typeof raw.prestigePerkChoices === "object" && !Array.isArray(raw.prestigePerkChoices)) {

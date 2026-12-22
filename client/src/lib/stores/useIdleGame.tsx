@@ -7,6 +7,7 @@ import { useChronoMeter } from "./useChronoMeter";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { toast } from "sonner";
 import { getPrestigeRequirements, getPrestigePoints } from "../utils";
+import { validateAndSanitizeGameState } from "../savevalidation";
 
 export interface TimePeriod {
   id: string;
@@ -1696,6 +1697,17 @@ export const useIdleGame = create<IdleGameState>()(
         artifactScanner: 1, offlineInfra: 1, autoDispatch: 1, eraExpertise: 1,
         _pendingOfflineEarnings: 0,
         ...persistedState,
+      };
+    },
+    // A damaged save in the browser would otherwise crash the game on every load.
+    merge: (persisted: any, current) => {
+      if (!persisted || typeof persisted !== "object") return current;
+      const { _validationIssues, ...safe } = validateAndSanitizeGameState(persisted, TIME_PERIODS.map((t) => t.id)) as any;
+      return {
+        ...current,
+        ...safe,
+        tutorialShown: persisted.tutorialShown === true,
+        prestigeTutorialShown: persisted.prestigeTutorialShown === true,
       };
     },
     // Only persist the fields that matter for offline recovery

@@ -1,10 +1,11 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
-import { eq, desc, or, sql, asc } from "drizzle-orm";
+import { and, eq, desc, sql, asc } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import passport from "./passport-config";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
+import { isValidGameState, isValidStatePayload, leaderboardStats, mergeSave, isRegression, revisionOf, splitRow } from "./save-logic";
 import { gameSaves, users, leaderboardEntries, type User } from "@shared/schema";
 
 const authLimiter = rateLimit({
@@ -43,21 +44,59 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   res.status(401).json({ message: "Unauthorized" });
 }
 
-// Reject obviously-malformed client payloads before they touch the DB. Not a
-// cheat-proof gate (clients are authoritative in this game), but it stops
-// non-objects, non-finite numbers, and oversized JSON from being persisted.
-const MAX_SAVE_BYTES = 256 * 1024;
-function isValidStatePayload(state: unknown): boolean {
-  if (state === null || typeof state !== "object" || Array.isArray(state)) return false;
-  for (const v of Object.values(state as Record<string, unknown>)) {
-    if (typeof v === "number" && !Number.isFinite(v)) return false;
+// Changing the live row always goes through here: the UPDATE only lands if the
+// row is still at the revision we read, so two overlapping requests can never
+// silently drop one another's data. The revision lives inside the JSON document,
+// which keeps this free of schema migrations.
+type RowChange = { next: any } | { reject: { status: number; body: any } };
+
+// Nothing in the schema stops an account having two rows, so every reader and
+// writer must pick the same one.
+async function findSave(userId: number) {
+  const [row] = await db.select().from(gameSaves)
+    .where(eq(gameSaves.userId, userId)).orderBy(desc(gameSaves.lastUpdated), asc(gameSaves.id)).limit(1);
+  return row;
+}
+
+async function changeSave(userId: number, change: (row: any | null) => RowChange) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const existing = await findSave(userId);
+    const row = (existing?.gameState as any) ?? null;
+    const result = change(row);
+    if ("reject" in result) return result;
+
+    if (existing) {
+      const updated = await db.update(gameSaves)
+        .set({ gameState: result.next, lastUpdated: new Date() })
+        .where(and(
+          eq(gameSaves.id, existing.id),
+          sql`COALESCE((${gameSaves.gameState}->>'_rev')::bigint, 0) = ${revisionOf(row)}`,
+        ))
+        .returning({ id: gameSaves.id });
+      if (updated.length > 0) return { saved: result.next };
+    } else {
+      // No unique constraint on user_id, so guard the first insert in SQL.
+      const inserted: any = await db.execute(sql`
+        INSERT INTO game_saves (user_id, game_state)
+        SELECT ${userId}, ${JSON.stringify(result.next)}::jsonb
+        WHERE NOT EXISTS (SELECT 1 FROM game_saves WHERE user_id = ${userId})
+        RETURNING id`);
+      if ((inserted.rows ?? inserted).length > 0) return { saved: result.next };
+    }
   }
-  try {
-    if (JSON.stringify(state).length > MAX_SAVE_BYTES) return false;
-  } catch {
-    return false; // circular / non-serializable
-  }
-  return true;
+  return { reject: { status: 503, body: { message: "Save is busy, please retry" } } };
+}
+
+// Old rows may hold text that isn't a number; rank those last instead of failing.
+const earnedAsNumber = sql`(CASE WHEN ${leaderboardEntries.totalEarned} ~ '^[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$'
+  THEN CAST(${leaderboardEntries.totalEarned} AS NUMERIC) ELSE 0 END)`;
+
+async function updateLeaderboard(user: { id: number; username: string }, game: any) {
+  const [prev] = await db.select().from(leaderboardEntries)
+    .where(eq(leaderboardEntries.userId, user.id)).limit(1);
+  const values = { userId: user.id, username: user.username, ...leaderboardStats(game, prev), updatedAt: new Date() };
+  await db.insert(leaderboardEntries).values(values)
+    .onConflictDoUpdate({ target: leaderboardEntries.userId, set: values });
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -124,7 +163,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingUsers = await db
         .select()
         .from(users)
-        .where(eq(users.username, sanitizedUsername))
+        .where(sql`lower(${users.username}) = lower(${sanitizedUsername})`)
+        // An exact match wins if two older accounts differ only by case.
+        .orderBy(desc(sql`${users.username} = ${sanitizedUsername}`))
         .limit(1);
 
       let user: User;
@@ -233,110 +274,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Saves the game, and the profile (managers, achievements...) with it when
+  // sent. baseRevision is the revision the client last loaded or saved: if the
+  // row has moved on, another device or tab saved in between.
   app.post("/api/save", requireAuth, saveLimiter, async (req, res) => {
     try {
-      if (!req.user) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-
-      const { gameState } = req.body;
-
-      if (!isValidStatePayload(gameState)) {
+      const { gameState, profileState, baseRevision } = req.body ?? {};
+      if (!isValidGameState(gameState)) {
         return res.status(400).json({ message: "Invalid game state payload" });
       }
-
-      const existingSaves = await db
-        .select()
-        .from(gameSaves)
-        .where(eq(gameSaves.userId, req.user.id))
-        .limit(1);
-
-      if (existingSaves.length > 0) {
-        const existing = existingSaves[0].gameState as any;
-
-        // Wipe guard: a save that erases >99.9% of substantial lifetime
-        // earnings without a prestige is a fresh client clobbering a real
-        // save (e.g. a new device autosaving before the server save applied),
-        // never legitimate play. Refuse it; the client reloads the server save.
-        const existingEarned = Number(existing?.totalEarned) || 0;
-        const incomingEarned = Number(gameState?.totalEarned) || 0;
-        const existingPrestige = Number(existing?.prestigeLevel) || 0;
-        const incomingPrestige = Number(gameState?.prestigeLevel) || 0;
-        if (existingEarned > 1_000_000 && incomingEarned < existingEarned / 1000 && incomingPrestige <= existingPrestige) {
-          console.warn(`[SAVE] Refused regressive save for user ${req.user.id}: totalEarned ${existingEarned} -> ${incomingEarned}`);
-          return res.status(409).json({ message: "Save rejected: it would erase existing progress", code: "SAVE_REGRESSION" });
-        }
-
-        // Preserve _profile so saveGame doesn't overwrite what saveProfile
-        // wrote, and keep the highest-progress historical state in _backup so
-        // any accidental overwrite can be undone via /api/restore-backup.
-        const { _profile, _backup: prevBackup, _profileBackup, ...prevState } = existing || {};
-        const keepBackup =
-          (Number((prevState as any)?.totalEarned) || 0) >= (Number(prevBackup?.totalEarned) || 0)
-            ? prevState
-            : prevBackup;
-        const merged = { ...gameState, _profile, _profileBackup, _backup: keepBackup };
-        await db
-          .update(gameSaves)
-          .set({
-            gameState: merged,
-            lastUpdated: new Date(),
-          })
-          .where(eq(gameSaves.userId, req.user.id));
-      } else {
-        await db.insert(gameSaves).values({
-          userId: req.user.id,
-          gameState,
-        });
+      if (profileState != null && !isValidStatePayload(profileState)) {
+        return res.status(400).json({ message: "Invalid profile state payload" });
       }
 
-      // Update leaderboard entry (upsert)
-      try {
-        const gs = gameState as any;
-        const leaderboardData = {
-          userId: req.user.id,
-          username: req.user.username,
-          totalEarned: String(gs.totalEarned || 0),
-          totalTripsCompleted: Number(gs.totalTripsCompleted || 0),
-          totalCustomersServed: Number(gs.totalCustomersServed || 0),
-          prestigeLevel: Number(gs.prestigeLevel || 0),
-          timeMachineCount: Number(gs.timeMachineCount || 1),
-          unlockedDestinationsCount: Number((gs.unlockedDestinations || []).length || 1),
-          updatedAt: new Date(),
-        };
-
-        const existingEntry = await db
-          .select()
-          .from(leaderboardEntries)
-          .where(eq(leaderboardEntries.userId, req.user.id))
-          .limit(1);
-
-        if (existingEntry.length > 0) {
-          const prev = existingEntry[0];
-          // Keep best values across prestiges - don't let a reset overwrite highs
-          const mergedData = {
-            ...leaderboardData,
-            totalEarned: String(Math.max(parseFloat(String(prev.totalEarned || 0)), parseFloat(String(gs.totalEarned || 0)))),
-            totalTripsCompleted: Math.max(Number(prev.totalTripsCompleted || 0), Number(gs.totalTripsCompleted || 0)),
-            totalCustomersServed: Math.max(Number(prev.totalCustomersServed || 0), Number(gs.totalCustomersServed || 0)),
-            timeMachineCount: Math.max(Number(prev.timeMachineCount || 1), Number(gs.timeMachineCount || 1)),
-            unlockedDestinationsCount: Math.max(Number(prev.unlockedDestinationsCount || 1), Number((gs.unlockedDestinations || []).length || 1)),
-            // prestigeLevel always keeps current (it only goes up)
-            prestigeLevel: Number(gs.prestigeLevel || 0),
-          };
-          await db
-            .update(leaderboardEntries)
-            .set(mergedData)
-            .where(eq(leaderboardEntries.userId, req.user.id));
-        } else {
-          await db.insert(leaderboardEntries).values(leaderboardData);
+      const result = await changeSave(req.user!.id, (row) => {
+        const existing = row ? splitRow(row).game : null;
+        if (existing && isRegression(existing, gameState)) {
+          return { reject: { status: 409, body: { message: "Save rejected: it would erase existing progress", code: "SAVE_REGRESSION" } } };
         }
+        // Absent for tabs opened before this field existed.
+        if (row && baseRevision !== undefined && Number(baseRevision) !== revisionOf(row)) {
+          return { reject: { status: 409, body: { message: "Save rejected: newer progress exists", code: "SAVE_CONFLICT" } } };
+        }
+        return { next: mergeSave(row, { game: gameState, profile: profileState ?? undefined }) };
+      });
+      if ("reject" in result) return res.status(result.reject!.status).json(result.reject!.body);
+
+      try {
+        await updateLeaderboard(req.user!, gameState);
       } catch (lbErr) {
         console.error("Leaderboard update error (non-fatal):", lbErr);
       }
 
       res.set("Cache-Control", "no-store");
-      res.json({ success: true });
+      res.json({ success: true, revision: revisionOf(result.saved) });
     } catch (error) {
       console.error("Save error:", error);
       res.status(500).json({ message: "Failed to save progress" });
@@ -365,7 +336,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // totalEarned is stored as text -- cast to numeric for correct sort
       const orderExpr = category === "totalEarned"
-        ? desc(sql`CAST(${leaderboardEntries.totalEarned} AS NUMERIC)`)
+        ? desc(earnedAsNumber)
         : desc(categoryColumn[category]);
 
       const rows = await db
@@ -419,18 +390,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/leaderboard-ranks/me", requireAuth, async (req, res) => {
     try {
+      const [me] = await db.select().from(leaderboardEntries)
+        .where(eq(leaderboardEntries.userId, req.user!.id)).limit(1);
       const ranks: Record<string, number | null> = {};
-      for (const category of VALID_CATEGORIES) {
-        const rankOrder = category === "totalEarned"
-          ? desc(sql`CAST(${leaderboardEntries.totalEarned} AS NUMERIC)`)
-          : desc(categoryColumn[category]);
-        const allRows = await db
-          .select({ userId: leaderboardEntries.userId })
-          .from(leaderboardEntries)
-          .orderBy(rankOrder);
-        const idx = allRows.findIndex(r => r.userId === req.user!.id);
-        ranks[category] = idx >= 0 ? idx + 1 : null;
+      if (!me) {
+        for (const category of VALID_CATEGORIES) ranks[category] = null;
+        return res.json({ ranks });
       }
+      const ahead = (category: LeaderboardCategory) => category === "totalEarned"
+        ? sql<number>`count(*) FILTER (WHERE ${earnedAsNumber} > ${String(Number(me.totalEarned) || 0)}::numeric)`
+        : sql<number>`count(*) FILTER (WHERE ${categoryColumn[category]} > ${me[category]})`;
+      const [counts] = await db.select(
+        Object.fromEntries(VALID_CATEGORIES.map((c) => [c, ahead(c)])) as Record<LeaderboardCategory, ReturnType<typeof ahead>>,
+      ).from(leaderboardEntries);
+      for (const category of VALID_CATEGORIES) ranks[category] = Number(counts[category]) + 1;
       res.json({ ranks });
     } catch (error) {
       console.error("My ranks error:", error);
@@ -446,24 +419,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log(`[LOAD] Request from user ${req.user.username} (${req.user.id})`);
-      const saves = await db
-        .select()
-        .from(gameSaves)
-        .where(eq(gameSaves.userId, req.user.id))
-        .orderBy(desc(gameSaves.lastUpdated))
-        .limit(1);
-
-      if (saves.length === 0) {
+      const save = await findSave(req.user.id);
+      if (!save) {
         console.log(`[LOAD] No save found for user ${req.user.id}`);
         return res.status(404).json({ message: "No save found" });
       }
 
       // _backup/_profileBackup are server-side recovery data, _profile travels via /api/load-profile
-      const { _backup, _profile, _profileBackup, ...gameState } = (saves[0].gameState as any) || {};
+      const { game: gameState, _profile, _rev: revision } = splitRow(save.gameState);
+      if (typeof (gameState as any).totalEarned !== "number") {
+        // Only a profile has been stored so far.
+        return res.status(404).json({ message: "No save found", revision });
+      }
       console.log(`[LOAD] Returning save for user ${req.user.id}, keys: ${gameState ? Object.keys(gameState).length : 0}`);
 
       res.set("Cache-Control", "no-store");
-      res.json({ gameState });
+      res.json({ gameState, profileState: _profile ?? null, revision });
     } catch (error) {
       console.error("[LOAD] Error:", error);
       res.status(500).json({ message: "Failed to load progress" });
@@ -477,32 +448,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!req.user) {
         return res.status(401).json({ message: "Unauthorized" });
       }
-      const saves = await db
-        .select()
-        .from(gameSaves)
-        .where(eq(gameSaves.userId, req.user.id))
-        .limit(1);
-      if (saves.length === 0) {
-        return res.status(404).json({ message: "No save found" });
-      }
-      const { _backup, _profile, _profileBackup, ...current } = (saves[0].gameState as any) || {};
-      if (!_backup || typeof _backup !== "object") {
-        return res.status(404).json({ message: "No backup available for this save" });
-      }
-      // Swap: backups become live, the replaced state/profile become the new backups.
-      const merged = {
-        ..._backup,
-        _profile: _profileBackup || _profile,
-        _profileBackup: _profileBackup ? _profile : undefined,
-        _backup: current,
-      };
-      await db
-        .update(gameSaves)
-        .set({ gameState: merged, lastUpdated: new Date() })
-        .where(eq(gameSaves.userId, req.user.id));
-      console.log(`[RESTORE] User ${req.user.id} restored backup save (totalEarned ${(_backup as any)?.totalEarned})`);
+      const result = await changeSave(req.user.id, (row) => {
+        const { game, _profile, _profileBackup, _backup, _rev } = splitRow(row);
+        if (!_backup || typeof _backup !== "object") {
+          return { reject: { status: 404, body: { message: "No backup available for this save" } } };
+        }
+        // Swap: backups become live, the replaced state/profile become the new backups.
+        return { next: {
+          ...splitRow(_backup).game,
+          _rev: _rev + 1,
+          _profile: _profileBackup || _profile,
+          _profileBackup: _profileBackup ? _profile : undefined,
+          _backup: game,
+        } };
+      });
+      if ("reject" in result) return res.status(result.reject!.status).json(result.reject!.body);
+      console.log(`[RESTORE] User ${req.user.id} restored backup save`);
       res.set("Cache-Control", "no-store");
-      res.json({ gameState: _backup });
+      res.json({ gameState: splitRow(result.saved).game, revision: revisionOf(result.saved) });
     } catch (error) {
       console.error("[RESTORE] Error:", error);
       res.status(500).json({ message: "Failed to restore backup" });
@@ -512,15 +475,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Disaster recovery: rebuilds a wiped save from the player's own leaderboard
   // highs (which are max-kept and survive wipes). Only fires when the live
   // save has lost >99.9% of the earnings the leaderboard proves they had, so
-  // it can't be used to inflate progress. GET so a player can trigger it by
-  // visiting the URL while signed in.
+  // it can't be used to inflate progress. Visiting the URL only shows a button;
+  // the rebuild itself is a POST so a link or image elsewhere can't trigger it.
   const RESCUE_DESTINATIONS = [
     "dinosaur", "egypt", "rome", "medieval", "viking", "renaissance",
     "industrial", "wildwest", "roaring20s", "spaceage", "future", "cyberpunk",
   ];
-  app.get("/api/rescue", requireAuth, async (req, res) => {
+  const rescue = async (req: Request, res: Response) => {
     try {
       if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+      res.set("Cache-Control", "no-store");
 
       const html = (title: string, body: string) =>
         `<!DOCTYPE html><html><body style="font-family:sans-serif;max-width:520px;margin:48px auto;padding:24px;background:#111827;color:#e5e7eb;border-radius:12px;">
@@ -537,14 +501,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const lbEarned = parseFloat(String(entry.totalEarned || 0));
-      const saves = await db.select().from(gameSaves).where(eq(gameSaves.userId, req.user.id)).limit(1);
-      const current = (saves[0]?.gameState as any) || {};
+      const current = ((await findSave(req.user.id))?.gameState as any) || {};
       const currentEarned = Number(current.totalEarned) || 0;
 
+      // Low earnings are normal after a prestige, so that is not a wipe.
+      if ((Number(current.prestigeLevel) || 0) > 0) {
+        return res.status(409).send(html("Nothing to rescue", "Your save has prestige progress, so it hasn't been wiped."));
+      }
       if (!(lbEarned > 1_000_000 && currentEarned < lbEarned / 1000)) {
         return res.status(409).send(html(
           "Nothing to rescue",
           `Your live save (${currentEarned.toExponential(2)} earned) is not far below your leaderboard record (${lbEarned.toExponential(2)}), so no rebuild is needed.`
+        ));
+      }
+
+      if (req.method !== "POST") {
+        return res.send(html(
+          "Rebuild your save?",
+          `Your leaderboard record shows <b>${lbEarned.toLocaleString()}</b> lifetime earnings, far more than your current save. Rebuilding replaces the current save; it is kept as a backup.
+          <form method="post" action="/api/rescue"><button style="padding:10px 18px;background:#0891b2;color:#fff;border:0;border-radius:8px;">Rebuild my save</button></form>`
         ));
       }
 
@@ -579,15 +554,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tutorialShown: true,
         lastPlayTime: Date.now(),
         coinsPerSecond: 0,
-        _profile: current._profile,
-        _profileBackup: current._profileBackup,
-        _backup: current._backup,
       };
 
-      if (saves.length > 0) {
-        await db.update(gameSaves).set({ gameState: rebuilt, lastUpdated: new Date() }).where(eq(gameSaves.userId, req.user.id));
-      } else {
-        await db.insert(gameSaves).values({ userId: req.user.id, gameState: rebuilt });
+      const result = await changeSave(req.user.id, (row) =>
+        revisionOf(row) === revisionOf(current)
+          ? { next: mergeSave(row, { game: rebuilt }) }
+          : { reject: { status: 409, body: null } });
+      if ("reject" in result) {
+        return res.status(409).send(html("Please try again", "Your save changed while it was being rebuilt. Close the game in other tabs and retry."));
       }
       console.log(`[RESCUE] Rebuilt save for user ${req.user.id} from leaderboard: earned ${lbEarned}, coins ${rebuilt.chronocoins}`);
       res.set("Cache-Control", "no-store");
@@ -599,11 +573,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("[RESCUE] Error:", error);
       res.status(500).json({ message: "Failed to rebuild save" });
     }
-  });
+  };
+  app.get("/api/rescue", requireAuth, rescue);
+  app.post("/api/rescue", requireAuth, saveLimiter, rescue);
 
   // Profile save/load - separate endpoint for managers, achievements, artifacts, missions, perks
   // Stored as profileState inside the same gameSaves row
-  app.post("/api/save-profile", requireAuth, async (req, res) => {
+  app.post("/api/save-profile", requireAuth, saveLimiter, async (req, res) => {
     try {
       if (!req.user) return res.status(401).json({ message: "Unauthorized" });
       const { profileState } = req.body;
@@ -612,26 +588,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid profile state payload" });
       }
 
-      const existing = await db.select().from(gameSaves).where(eq(gameSaves.userId, req.user.id)).limit(1);
-      if (existing.length > 0) {
-        const current = (existing[0].gameState as any) || {};
-        // Keep the richest profile ever seen in _profileBackup (same rationale
-        // as the game-state _backup: a fresh client must not silently erase
-        // managers/achievements/artifacts).
-        const richness = (p: any) =>
-          Object.keys(p?.managers || {}).length +
-          (p?.unlockedAchievements?.length || 0) +
-          (p?.artifactDiscoveries?.length || 0);
-        const prevProfile = current._profile;
-        const profileBackup =
-          richness(prevProfile) >= richness(current._profileBackup) ? prevProfile : current._profileBackup;
-        await db.update(gameSaves).set({
-          gameState: { ...current, _profile: profileState, _profileBackup: profileBackup },
-          lastUpdated: new Date(),
-        }).where(eq(gameSaves.userId, req.user.id));
-      } else {
-        await db.insert(gameSaves).values({ userId: req.user.id, gameState: { _profile: profileState } });
-      }
+      const result = await changeSave(req.user.id, (row) => ({ next: mergeSave(row, { profile: profileState }) }));
+      if ("reject" in result) return res.status(result.reject!.status).json(result.reject!.body);
       res.json({ ok: true });
     } catch (error) {
       console.error("Profile save error:", error);
@@ -647,13 +605,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log(`[LOAD-PROFILE] Request from user ${req.user.username} (${req.user.id})`);
-      const saves = await db.select().from(gameSaves).where(eq(gameSaves.userId, req.user.id)).limit(1);
-      if (saves.length === 0) {
+      const save = await findSave(req.user.id);
+      if (!save) {
         console.log(`[LOAD-PROFILE] No save found for user ${req.user.id}`);
         return res.json({ profileState: null });
       }
 
-      const gs = saves[0].gameState as any;
+      const gs = save.gameState as any;
       const profileState = gs?._profile || null;
       console.log(`[LOAD-PROFILE] Returning profile for user ${req.user.id}:`, {
         hasProfile: !!profileState,
