@@ -158,7 +158,9 @@ export const useMissions = create<MissionsState>()(
       updateStreak: () => {
         const state = get();
         const now = Date.now();
-        if (state.lastMissionCompletedAt > 0 && now - state.lastMissionCompletedAt > STREAK_DECAY_TIME) {
+        // Only publish on a real change: this runs every frame, and an
+        // unconditional set() here sent React into an endless update loop.
+        if (state.missionStreak > 0 && state.lastMissionCompletedAt > 0 && now - state.lastMissionCompletedAt > STREAK_DECAY_TIME) {
           set({ missionStreak: 0 });
         }
       },
@@ -176,9 +178,10 @@ export const useMissions = create<MissionsState>()(
       },
 
       getStreakBonus: () => {
-        const state = get();
-        state.updateStreak();
-        const streak = state.missionStreak;
+        // Pure read, safe to call while rendering. GameLoop calls updateStreak.
+        const { missionStreak, lastMissionCompletedAt } = get();
+        const expired = lastMissionCompletedAt > 0 && Date.now() - lastMissionCompletedAt > STREAK_DECAY_TIME;
+        const streak = expired ? 0 : missionStreak;
         return {
           revenueBonus: Math.min(streak * 0.05, 0.5),
           speedBonus: Math.min(streak * 0.05, 0.5),
