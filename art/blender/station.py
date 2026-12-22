@@ -22,22 +22,11 @@ def scene(piece,night):
             for j in range(3): box((x0+.41+i*.82,y0+.38+j*.77,z+.02),(.79,.74,.14),st_,.02)
         box(((x0+x1)/2,y0-.04,z-.07),(x1-x0,.12,.24),st_,.03); box(((x0+x1)/2,y0-.11,z-.03),(x1-x0,.03,.05),en,0); pad(z+.04)
     for x in LAMPS.get(piece,()): lamp(x)
-    if piece=='booth':
-        bx=-7.1; box((bx,.1,z+.6),(1.25,.7,1.0),navy,.03); box((bx,-.3,z+1.1),(1.4,.35,.07),br,.02); box((bx,.42,z+1.7),(1.25,.06,1.3),navy,.02)
-        for d in(-1,1): cyl((bx+d*.6,-.2,z+1.65),.035,1.15,br)
-        for i in range(7): box((bx-.66+i*.22,-.22,z+2.32),(.22,.85,.05),red if i%2==0 else cream,.01).rotation_euler[0]=.32
-        cyl((bx,-.27,z+.62),.24,.06,br,v=40,rot=(1.571,0,0),bevel=.01); box((bx,-.1,z+2.68),(1.2,.07,.34),dk,.02); text('TICKETS',(bx,-.15,z+2.68),.24,warm)
-        light('POINT',(bx,-.6,z+2.0),20 if night else 6,'#ffd9a0',.2)
     a,b=-6.1,-1.95
     if piece=='rope':
         k=6
         for i in range(k): x=a+(b-a)*i/(k-1); cyl((x,.2,z+.5),.035,.85,br); ball((x,.2,z+.95),.06,br); cyl((x,.2,z+.1),.13,.05,br)
         for i in range(k-1): u=a+(b-a)*i/(k-1); v=a+(b-a)*(i+1)/(k-1); tube([(u+(v-u)*t/6,.2,z+.85-.2*math.sin(t/6*3.1416)) for t in range(7)],[.03]*7,red)
-    if piece=='shelter':
-        for x in (a,(a+b)/2,b): cyl((x,.35,z+1.45),.055,2.8,br); ball((x,.35,z+2.95),.09,br)
-        n=int((b-a+.5)/.3)
-        for i in range(n): box((a-.1+i*.3,.0,z+2.85),(.3,1.5,.05),red if i%2==0 else cream,.01).rotation_euler[0]=.28; ball((a-.1+i*.3,-.74,z+2.6),.15,red if i%2==0 else cream,(1,.25,.8),2)
-        for x in (a+1,b-1): light('POINT',(x,-.5,z+2.4),24 if night else 5,'#ffd9a0',.2)
     if piece=='sign':
         box((0,.45,z+3.95),(2.9,.1,.6),wood2,.03); box((0,.39,z+3.95),(2.75,.04,.47),cream,.02); text('TIME TRIPS',(0,.35,z+3.95),.36,dk)
         for d in(-1,1): cyl((d*1.38,.45,z+2.0),.07,4.0,wood2)
@@ -59,5 +48,5 @@ def text(t,p,size,m):
 
 if __name__=='__main__':
     time_,q=sys.argv[1:3]; hi=q=='hi'
-    for p in sys.argv[3:] or 'wood stone booth rope shelter sign arch gate2 gate3'.split():
+    for p in sys.argv[3:] or 'wood stone rope sign arch gate2 gate3'.split():
         scene(p,time_=='night'); cam(); render(f'o2/st-{time_}-{p}.png',*((1920,883) if hi else (800,368)),64 if hi else 16); print('done',time_,p,flush=True)

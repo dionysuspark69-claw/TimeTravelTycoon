@@ -2,8 +2,8 @@
 python pack_station.py <game assets folder>"""
 import sys,json,os
 from PIL import Image
-D=sys.argv[1]; os.makedirs(D,exist_ok=True); pos={}
-P='wood stone booth rope shelter sign arch gate2 gate3'.split()
+D=sys.argv[1]; os.makedirs(D,exist_ok=True); old=f'{D}/positions.json'; pos=json.load(open(old)) if os.path.exists(old) else {}
+P='wood stone rope sign arch gate2 gate3'.split()
 for p in P:
     a={t:Image.open(f'o2/st-{t}-{p}.png').convert('RGBA') for t in('day','night')}
     bb=[i.getchannel('A').point(lambda v:255 if v>6 else 0).getbbox() for i in a.values()]

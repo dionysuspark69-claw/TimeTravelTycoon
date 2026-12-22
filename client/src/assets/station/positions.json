@@ -10,9 +10,9 @@
     "width": 88.8
   },
   "booth": {
-    "left": 8.91,
-    "top": 36.13,
-    "width": 8.96
+    "left": 8.33,
+    "top": 36.69,
+    "width": 9.9
   },
   "rope": {
     "left": 18.54,
@@ -20,9 +20,9 @@
     "width": 22.34
   },
   "shelter": {
-    "left": 16.67,
-    "top": 33.18,
-    "width": 24.11
+    "left": 13.75,
+    "top": 24.46,
+    "width": 29.53
   },
   "sign": {
     "left": 42.6,
@@ -43,5 +43,15 @@
     "left": 75.42,
     "top": 32.96,
     "width": 10.89
+  },
+  "machine-main": {
+    "left": 43.75,
+    "top": 29.56,
+    "width": 12.45
+  },
+  "machine-gate": {
+    "left": 63.07,
+    "top": 39.52,
+    "width": 9.01
   }
 }

@@ -99,7 +99,12 @@ canvas {
 
 .era-stage-in { animation: eraIn 0.35s ease-out; }
 /* A person's sheet is 12 frames wide: steps on top, standing poses below. */
-.person { position: relative; overflow: hidden; aspect-ratio: 2 / 3; }
+.person {
+  position: relative; overflow: hidden; aspect-ratio: 2 / 3;
+  /* The drawn shadow reaches the bottom edge, so fade it out. */
+  mask-image: linear-gradient(#000 97%, transparent);
+  -webkit-mask-image: linear-gradient(#000 97%, transparent);
+}
 .person img { position: absolute; left: 0; top: 0; width: 1200%; max-width: none; height: 200%; }
 .person .walking { animation: personWalk 0.8s steps(12) infinite; }
 .person .standing { animation: personStand 2.4s steps(12, jump-none) infinite alternate; }

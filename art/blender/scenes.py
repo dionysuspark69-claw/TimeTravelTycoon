@@ -237,40 +237,10 @@ def cyberpunk():
                 tube([S(-.24,.02,.93),S(-.15,.02,1.1),S(.15,.02,1.1),S(.24,.02,.93)],[.022*q]*4,mat('#e8ecff',.3))
         return f
     PEOPLE.extend([dict(skin='#e2ad8a',hair='#22c8ff',top='#3a2a6a',bottom='#20223c',shoe='#e8ecff',hs='short',extra=gear(NE[0],'#ff2f92')),dict(skin='#8a5436',hair='#ff2f92',top='#b02a68',bottom='#1f2138',shoe='#ffb21f',hs='bun',extra=gear(NE[1],'#20223c',False)),dict(skin='#f0c4a0',hair='#ffb21f',top='#1f4f7c',bottom='#262844',shoe='#ff2f92',hs='messy',extra=gear(NE[4],'#122038')),dict(skin='#6a4030',hair='#a070ff',top='#46307c',bottom='#1b1d34',shoe='#22c8ff',hs='long',extra=gear(NE[2],'#20223c',False))])
-def capsule():
-    s=reset(); s.cycles.film_transparent_glass=True; s.cycles.max_bounces=10; world('#b9cce0',.9)
-    light('AREA',(-4,-6,6),480,'#ffe6c0',2.5); light('AREA',(5,-3,3),260,'#7ad8ff',2); light('AREA',(2,5,5),500,'#c090ff',3); light('AREA',(-5,-1,1),120,'#ff9a5a',1.5)
-    br=mat('#d29a3e',.2,1,bump=.06,bs=30); cp=mat('#b5603a',.25,1,bump=.08,bs=20); dk=mat('#333849',.3,.9,bump=.1); en=mat('#4af0dc',.4,emit=6); gl=mat('#eafcff',.02,glass=1)
-    cyl((0,0,.3),.66,.32,dk,.82,64,.03); cyl((0,0,.52),.88,.16,br,v=64,bevel=.05); torus((0,0,.43),.88,.04,en); torus((0,0,.62),.8,.04,cp)
-    for i in range(28): a=i/28*6.283; ball((.885*math.cos(a),.885*math.sin(a),.54),.028,cp,sub=2)
-    o=cyl((0,0,1.36),.72,1.56,gl,v=96); 
-    for zz,R,q in ((2.14,.75,.07),(1.36,.735,.022),(.66,.75,.05)): torus((0,0,zz),R,q,br)
-    ball((0,0,2.17),.75,br,(1,1,.66),5)
-    for i in range(12): a=i/12*6.283; tube([(.76*math.cos(a)*math.cos(e),.76*math.sin(a)*math.cos(e),2.17+.503*math.sin(e)) for e in (0,.35,.7,1.05,1.35)],[.02]*5,cp)
-    for i in range(12): a=(i+.5)/12*6.283; ball((.735*math.cos(a)*.93,.735*math.sin(a)*.93,2.35),.06,en,(1,1,1),2)
-    cyl((0,0,2.72),.2,.16,cp,.14,32,.02); cyl((0,0,2.86),.09,.2,dk,.07,24); torus((0,0,2.8),.17,.025,br); ball((0,0,3.04),.15,en); 
-    for a in range(4): aa=a*1.571+.4; tube([(.1*math.cos(aa),.1*math.sin(aa),2.86),(.21*math.cos(aa),.21*math.sin(aa),3.02),(.06*math.cos(aa),.06*math.sin(aa),3.22)],[.018]*3,br)
-    for i in range(8): a=i/8*6.283+.39; cyl((.745*math.cos(a),.745*math.sin(a),1.38),.034,1.5,br,v=16); [ball((.76*math.cos(a),.76*math.sin(a),zz),.05,cp,sub=2) for zz in (.72,2.05)]
-    cyl((0,0,1.36),.055,1.5,mat('#7af4ff',.4,emit=4)); [torus((0,0,.85+.17*i),.12+.05*math.sin(i*1.05),.018,br) for i in range(7)]
-    vel=mat('#a02438',.7,bump=.3,bs=30)
-    for d in (-1,1): box((d*.36,.1,.86),(.32,.36,.14),vel,.06); box((d*.38,.28,1.12),(.32,.1,.46),vel,.05); box((d*.36,.1,.75),(.36,.4,.05),br,.01)
-    for i in range(4): # legs
-        a=i*1.571+.785; c,q=math.cos(a),math.sin(a); tube([(.6*c,.6*q,.36),(.92*c,.92*q,.4),(1.08*c,1.08*q,.2),(1.12*c,1.12*q,.02)],[.06,.075,.05,.04],br); ball((1.12*c,1.12*q,.03),.11,dk,(1,1,.4)); ball((.95*c,.95*q,.38),.09,cp)
-    for t,R in ((.42,1.26),(-.42,1.2)):
-        torus((0,0,1.5),R,.04,br,(1.571+t*.35,t,0)); M=Matrix.Rotation(t,4,'Y')@Matrix.Rotation(1.571+t*.35,4,'X')
-        for i in range(24): a=i/24*6.283; p=(M@Vector((R*math.cos(a),R*math.sin(a),0)))+Vector((0,0,1.5)); ball(p,.06 if i%6==0 else .02,en if i%6==0 else cp,sub=2)
-    # clock on the front, gears either side
-    y=-.86; cyl((0,y,.92),.2,.08,br,v=48,rot=(1.571,0,0),bevel=.015); cyl((0,y-.045,.92),.165,.02,mat('#fbf4e0',.4),v=48,rot=(1.571,0,0))
-    for i in range(12): a=i/12*6.283; box((.135*math.sin(a),y-.06,.92+.135*math.cos(a)),(.012,.01,.03 if i%3 else .045),dk,0).rotation_euler[1]=a
-    tube([(0,y-.065,.92),(.05,y-.065,1.0)],[.011]*2,dk); tube([(0,y-.07,.92),(-.095,y-.07,.95)],[.008]*2,dk); ball((0,y-.07,.92),.018,cp,sub=2)
-    for d in (-1,1):
-        gx=d*.33; R=.12; gy=y+.09
-        cyl((gx,gy,.8),R,.05,cp,v=32,rot=(1.571,0,0)); cyl((gx,gy-.03,.8),.04,.05,br,v=16,rot=(1.571,0,0)); [setattr(box((gx+(R+.015)*math.sin(a),gy,.8+(R+.015)*math.cos(a)),(.035,.05,.05),cp,.006),'rotation_euler',(0,a,0)) for a in [i/12*6.283 for i in range(12)]]
 if __name__=='__main__':
     n=sys.argv[1]; hi=sys.argv[2]=='hi'; what=sys.argv[3] if len(sys.argv)>3 else 'all'; t0=time.time(); globals()[n](); print('B',n,round(time.time()-t0),flush=True)
     sc=bpy.context.scene
-    if n=='capsule': cam(p=(0,-14,2.9),t=(0,0,1.6),width=3.5); render('o2/capsule.png',*((640,740) if hi else (320,370)),128 if hi else 32)
-    else:
+    if True:
         cam(); bpy.context.view_layer.update(); v=world_to_camera_view(sc,sc.camera,Vector((0,-1.3,PZ[0]+.2))); json.dump({'padx':v.x,'pady':1-v.y},open(f'o2/{n}.json','w'))
         if what!='people': render(f'o2/{n}.png',*((1920,883) if hi else (800,368)),72 if hi else 16)
         print('R',n,round(time.time()-t0),flush=True)
