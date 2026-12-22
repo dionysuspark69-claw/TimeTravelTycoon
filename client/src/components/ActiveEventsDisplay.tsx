@@ -29,14 +29,14 @@ export function ActiveEventsDisplay() {
   }
   
   return (
-    <div className="fixed top-20 right-4 space-y-2 pointer-events-auto z-10 max-w-[220px]">
+    <div className="fixed top-20 right-3 sideways:right-[calc(48%+0.5rem)] space-y-2 pointer-events-none z-10 w-[220px]">
       {activeEvents.map((activeEvent) => {
         const remaining = timeRemaining[activeEvent.event.id] || 0;
         
         return (
           <Card 
             key={activeEvent.event.id}
-            className="bg-purple-900/90 backdrop-blur-sm border-purple-500/50 p-3 min-w-[250px] animate-in slide-in-from-left"
+            className="bg-purple-900/90 backdrop-blur-sm border-purple-500/50 p-3 animate-in slide-in-from-left"
           >
             <div className="flex items-start gap-2">
               <div className="text-2xl">{activeEvent.event.icon}</div>

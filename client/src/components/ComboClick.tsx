@@ -27,6 +27,11 @@ export function ComboClick() {
   const [hintDismissed, setHintDismissed] = useState(() =>
     !!localStorage.getItem("chronotransit_click_hint_dismissed")
   );
+  const tutorialShown = useIdleGame((s) => s.tutorialShown);
+  const dismissHint = useCallback(() => {
+    localStorage.setItem("chronotransit_click_hint_dismissed", "1");
+    setHintDismissed(true);
+  }, []);
   const floaterIdRef = useRef(0);
   const barRef = useRef(100);
   const drainRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -49,6 +54,7 @@ export function ComboClick() {
     const now = Date.now();
     if (now - lastClickRef.current < 500) return;
     lastClickRef.current = now;
+    dismissHint(); // they've got the idea
     const prevPct = barRef.current;
     barRef.current = REFILL_AMOUNT;
     setBar(REFILL_AMOUNT);
@@ -69,7 +75,7 @@ export function ComboClick() {
     const col = getBarColor(prevPct);
     setFloaters(f => [...f, { id: fid, x, y, amount: reward, color: col.label }]);
     setTimeout(() => setFloaters(f => f.filter(fl => fl.id !== fid)), 900);
-  }, [setBarPct]);
+  }, [setBarPct, dismissHint]);
 
   const colors = getBarColor(bar);
   const isEmpty = bar === 0;
@@ -85,16 +91,15 @@ export function ComboClick() {
         onClick={handleClick}
       >
         {/* Onboarding hint */}
-        {!hintDismissed && (
+        {tutorialShown && !hintDismissed && (
           <div className="absolute top-2 md:top-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/80 rounded-full px-3 py-1 shadow-lg pointer-events-auto whitespace-nowrap">
             <span className="text-sm">👆</span>
-            <span className="text-white text-sm font-semibold hidden md:inline">Click the scene to fill the Chrono Meter and earn bonus coins!</span>
-            <span className="text-white text-sm font-semibold md:hidden">Tap to fill meter &amp; earn coins!</span>
+            <span className="text-white text-sm font-semibold">Tap the scene for extra coins!</span>
             <button
+              aria-label="Dismiss tip"
               onClick={(e) => {
                 e.stopPropagation();
-                localStorage.setItem("chronotransit_click_hint_dismissed", "1");
-                setHintDismissed(true);
+                dismissHint();
               }}
               className="text-white text-sm ml-1 p-1 pointer-events-auto"
             >✕</button>

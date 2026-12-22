@@ -9,6 +9,8 @@ import { AchievementsPanel } from "./AchievementsPanel";
 import { MissionsPanel } from "./MissionsPanel";
 import { CollectionsPanel } from "./CollectionsPanel";
 import { AdBoostPanel } from "./AdBoostPanel";
+import { useCoachStep } from "./OnboardingTutorial";
+import { useMenu } from "@/lib/stores/useMenu";
 import { LeaderboardPanel } from "./LeaderboardPanel";
 import { DailyRewardCard } from "./DailyRewardCard";
 import { useDailyReward } from "@/lib/stores/useDailyReward";
@@ -18,7 +20,7 @@ import { Coin } from "./Coin";
 import { ERA_ART } from "@/lib/eraArt";
 import { nextStationStep, type StationUpgrade } from "@/lib/station";
 import { EraPicker } from "./EraPicker";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { formatChronoValue } from "@/lib/utils";
 import { VIP_PAY, getBoardingMs, getMaxQueue, getVipRate } from "@/lib/tripParams";
 import { useEconomyEngine, type RecommendationKey } from "@/lib/useEconomyEngine";
@@ -203,6 +205,9 @@ export function UpgradePanel() {
   const [multiplier, setMultiplier] = useState<number | 'max'>(1);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  const { tab, setTab } = useMenu();
+  const coach = useCoachStep();
+
   const economy = useEconomyEngine();
   
   const {
@@ -278,6 +283,12 @@ export function UpgradePanel() {
     : multiplier;
   const capacityCost = getCapacityUpgradeCost(capacityEffectiveMultiplier);
   const canAffordCapacity = chronocoins >= capacityCost && capacityEffectiveMultiplier > 0;
+
+  // On a phone the button the tutorial talks about can be further down the list.
+  const coachBuy = coach === "upgrade" && canAffordCapacity;
+  useEffect(() => {
+    if (coachBuy) document.querySelector(".coach-ring")?.scrollIntoView({ block: "nearest" });
+  }, [coachBuy, tab]);
   
   const speedEffectiveMultiplier = multiplier === 'max'
     ? computeMaxAffordable(75, 1.65, timeMachineSpeed, chronocoins)
@@ -323,13 +334,13 @@ export function UpgradePanel() {
       
       {isExpanded && (
         <div className="px-2 pb-2 flex-1 min-h-0">
-          <Tabs defaultValue="upgrades" className="w-full h-full flex flex-col">
+          <Tabs value={tab} onValueChange={setTab} className="w-full h-full flex flex-col">
         <TabsList className="grid w-full grid-cols-6 bg-black/30 shrink-0 phone:order-last phone:mt-2">
           <TabsTrigger value="upgrades" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Settings className="w-4 h-4" />
             <span>Upgrades</span>
           </TabsTrigger>
-          <TabsTrigger value="destinations" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
+          <TabsTrigger value="destinations" className={`flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15 ${coach === "travel" ? "coach-ring" : ""}`}>
             <MapPin className="w-4 h-4" />
             <span>Travel</span>
           </TabsTrigger>
@@ -461,7 +472,7 @@ export function UpgradePanel() {
                 onClick={() => upgradeCapacity(capacityEffectiveMultiplier)}
                 disabled={!canAffordCapacity}
                 size="sm"
-                className="buy-button ml-2 shrink-0"
+                className={`buy-button ml-2 shrink-0 ${coachBuy ? "coach-ring" : ""}`}
               >
                 Buy{capacityEffectiveMultiplier > 1 ? ` ×${capacityEffectiveMultiplier}` : ""} <Coin className="w-4 h-4 mx-1" /> {formatChronoValue(capacityCost)}
               </Button>

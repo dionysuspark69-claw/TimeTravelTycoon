@@ -116,9 +116,12 @@ canvas {
 }
 
 @keyframes pieceIn { from { opacity: 0; transform: translateY(8%); } }
+.coach-ring { scroll-margin: 48px; outline: 3px solid #fff; outline-offset: -3px; animation: coachRing 1.2s ease-in-out infinite; }
+@keyframes coachRing { 50% { outline-color: #f2c14e55; } }
 @keyframes eraIn { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
+  .coach-ring { animation: none; }
   .era-stage-in, .station-piece { animation: none; }
   .person img { animation: none !important; transform: translate(0, -50%); }
   .passenger, .time-machine, .time-beam { transition: opacity 300ms ease !important; transform: none !important; }
