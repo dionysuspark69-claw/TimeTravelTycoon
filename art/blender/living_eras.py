@@ -168,11 +168,19 @@ T=[o for o in bpy.data.objects if o not in pre]; e=bpy.data.objects.new('tent',N
 for o in T:
     if o.parent is None: o.parent=e
 e.location=(-.22,.35,.08); mark('tent')
-W2=17.2; cam(p=(0,-16,2.5),t=(0,0,2.5),width=W2); sc=bpy.context.scene; bpy.context.view_layer.update()
+W2=17.2; cam(p=(0,-16,2.5),t=(0,0,2.5),width=W2); sc=bpy.context.scene; res=(2560,1177) if q=='hi' else (1000,460); sc.render.resolution_x,sc.render.resolution_y=res; bpy.context.view_layer.update()
 def pj(p): v=world_to_camera_view(sc,sc.camera,Vector(p)); return [round(v.x,4),round(1-v.y,4)]
 out['crowns']=[pj(c) for c in crowns]; d=f'o5/{era}'; os.makedirs(d,exist_ok=True); json.dump(out,open(f'{d}/info.json','w'))
 sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=.1
-res=(2560,1177) if q=='hi' else (1000,460)
+if want==['patch']:  # the ground under the platform, which the moving camera can glimpse at its ends
+    for o in G['station']:
+        if o.type=='MESH' and o.location.z<.24 and o.location.length>.01: o.hide_render=True
+    for k,obs in G.items():
+        for o in obs:
+            if o.type in('MESH','CURVE','FONT'): o.visible_camera=k=='mid'
+    out['floor']=[pj((x,y,-.03)) for x,y in((x0-.35,y0-.3),(x1+.35,y0-.3),(x1+.35,y1+.3),(x0-.35,y1+.3))]; json.dump(out,open(f'{d}/info.json','w'))
+    ys=[c[1] for c in out['floor']]; R=sc.render; R.use_border=True; R.border_min_x=0; R.border_max_x=1; R.border_min_y=1-max(ys)-.02; R.border_max_y=1-min(ys)+.02
+    render(f'{d}/patch-{q}.png',*res,40); print('done patch'); sys.exit()
 for L in want or ['all']:
     for k,obs in G.items():
         for o in obs:

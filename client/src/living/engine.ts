@@ -112,7 +112,7 @@ export class LivingScene {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const textures = new THREE.TextureLoader();
     const picture = async (name: string) => {
-      const t = await textures.loadAsync(url(`${name}.webp`));
+      const t = await textures.loadAsync(url(name));
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
       return t;

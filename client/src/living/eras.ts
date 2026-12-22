@@ -44,6 +44,8 @@ const palms = (crowns: number[][]) => crowns.map(([x, y], i) =>
   `{ vec2 e=(u-vec2(${f(x)},${f(y)}))*vec2(${f(PICTURE.aspect, 3)},1.); float r=length(e); if(r<.34){ float k=smoothstep(.02,.22,r)*(1.-smoothstep(.22,.34,r)); float w=sin(T*1.7+${f(i * 1.7, 1)}+e.x*7.)*.6+sin(T*3.1+${f(i * 2.3, 1)}+e.y*15.)*.3+n(vec2(T*.8,${i}.))*1.2; d+=vec2(.0052*w*W,.0040*sin(T*2.3+e.x*18.+${i}.)*W)*k; } }`).join("\n");
 const REEDS = "if(u.y>.62&&u.x<.3){ float k=smoothstep(.93,.74,u.y)*smoothstep(.62,.74,u.y)*smoothstep(.3,.25,u.x); d+=vec2(.0045*(sin(T*2.1+u.x*46.)+.5*sin(T*3.7+u.x*90.))*W*k,0.); }";
 const POND = "if(u.x<.27&&u.y>.80){ float q=smoothstep(.80,.9,u.y); d+=vec2(.0035*sin(u.y*190.+T*2.1)+.0025*sin(u.y*340.-T*2.9),.0014*sin(u.x*70.+T*1.3))*q*smoothstep(.27,.2,u.x); }";
+// The same ripple, only where the picture is bluer than it is red, so the grass around the pond stays still.
+const WATER_ONLY = POND.replace("d+=", "vec4 w=texture2D(m,vec2(u.x,1.-u.y)); q*=smoothstep(.0,.05,w.b-w.r); d+=");
 const AWNING = "if(u.y<.47){ float k=smoothstep(.31,.44,u.y); d=vec2(.0012*sin(T*2.+u.x*50.),.0036*sin(T*2.4+u.x*38.)+.0016*sin(T*4.3+u.x*95.))*W*k; }";
 const MACHINE_LIGHT = "c.rgb*=1.+G*.35*exp(-pow(length((u-vec2(.5,.80))*vec2(2.2,1.))*4.2,2.));";
 const banners = (list: V3[]) => list.map(([x, back, h], i) => {
@@ -89,15 +91,15 @@ const dinosaur: LivingEra = {
   layers: [
     // Lava runs down the slopes and glows brighter in waves.
     { file: "far.webp", distance: 32, order: 1, colour: "{ float l=smoothstep(.16,.34,c.r-c.b)*smoothstep(.42,.6,c.r)*step(abs(u.x-.285),.13)*step(u.y,.62); c.rgb=mix(c.rgb,mix(vec3(1.5,.22,.02),vec3(3.2,1.25,.22),n(vec2(u.x*110.,u.y*34.-T*.55))*.75+.25*sin(T*.8)*.5+.1),l); }" },
-    { file: "mid.webp", distance: 20.5, order: 2, warp: `{ float k=smoothstep(.68,.78,u.y); d+=vec2(.0016*sin(T*1.7+u.x*34.+u.y*22.)+.0009*sin(T*3.3+u.x*95.),0.)*W*k*step(.2,u.x); } ${POND}` },
-    { file: "plants.webp", distance: 18.2, order: 4, warp: palms([[-0.0862, 0.4036], [0.0456, 0.3314], [0.148, 0.4296], [0.3951, 0.3426], [0.6371, 0.3469], [0.6377, 0.419], [1.0529, 0.3672]]) + REEDS },
+    { file: "mid.webp", distance: 20.5, order: 2, warp: `{ float k=smoothstep(.68,.78,u.y); d+=vec2(.0016*sin(T*1.7+u.x*34.+u.y*22.)+.0009*sin(T*3.3+u.x*95.),0.)*W*k*step(.2,u.x); } ${WATER_ONLY}` },
+    { file: "plants.webp", distance: 18.2, order: 4, warp: palms([[-0.0862, 0.3821], [0.0456, 0.2937], [0.148, 0.4139], [0.3951, 0.3074], [0.6371, 0.3127], [0.6377, 0.4009]]) + REEDS },
     { file: "station.webp", distance: 15.6, order: 6, colour: MACHINE_LIGHT },
     { file: "tent.webp", distance: 15.5, order: 7, warp: AWNING },
   ],
   creatures: [
     // Its long neck swings slowly, a little behind the breath.
     { file: "brachio", height: 5.7, order: 3, at: [[7.6, -0.05, -3.8, -1.1]], move: "float k=smoothstep(2.2,5.7,up); k*=k; spot.x+=k*(.42*sin(t*.42-up*.25)+.1*sin(t*1.1)); spot.y+=k*.14*sin(t*.31)+.03*sin(t*.9)*smoothstep(.9,2.,up); spot.z+=k*.3*sin(t*.27);" },
-    { file: "trice", height: 1.95, order: 3.1, at: [[-4.35, 0, -2.7, 0.75]], move: "float k=smoothstep(.15,1.1,ahead)*smoothstep(.2,.7,up); spot.y+=k*(.075*sin(t*.9)+.03*sin(t*2.3))+.02*sin(t*1.5)*smoothstep(.5,1.2,up); spot.x+=k*.1*sin(t*.55); spot.z-=k*.06*sin(t*.55); spot.x+=smoothstep(-.5,-1.6,ahead)*.12*sin(t*1.3);" },
+    { file: "trice", height: 1.95, order: 7.5, shadow: 3, at: [[6.55, 0.04, 0.35, -0.5]], move: "float k=smoothstep(.15,1.1,ahead)*smoothstep(.2,.7,up); spot.y+=k*(.075*sin(t*.9)+.03*sin(t*2.3))+.02*sin(t*1.5)*smoothstep(.5,1.2,up); spot.x+=k*.1*sin(t*.55); spot.z-=k*.06*sin(t*.55); spot.x+=smoothstep(-.5,-1.6,ahead)*.12*sin(t*1.3);" },
     {
       file: "ptero", height: 1.1, order: 1.4, at: [[0, 9, -14, 1.57], [4, 10, -17, 1.57], [-8, 8, -20, -1.57]],
       move: "float w=abs(side); float flap=sin(t*(4.2)-w*.9); spot.y+=pow(w,1.25)*.42*flap-.12*flap;",
