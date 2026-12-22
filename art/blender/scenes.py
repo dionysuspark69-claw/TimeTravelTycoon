@@ -1,4 +1,20 @@
 from k2 import *
+sys.path.insert(0,'meshy')
+from look import imp as _imp
+
+def put(n,p,h=None,L=None,rz=0,rx=0,ry=0):
+    """Place a Meshy model with its feet at p, and give it the scene's distance haze."""
+    pre=set(bpy.data.materials); e,d=_imp(f'meshy/{n}.glb',h=h,L=L,rz=rz); e.location=p; e.rotation_euler=(rx,ry,rz)
+    if FOG[0]:
+        for m in set(bpy.data.materials)-pre:
+            if not m.use_nodes: continue
+            N=m.node_tree.nodes; T=m.node_tree.links; o=next((x for x in N if x.type=='OUTPUT_MATERIAL'),None)
+            if not o or not o.inputs[0].links: continue
+            s=o.inputs[0].links[0].from_socket; fc,a,z,mx=FOG[0]; cd=N.new('ShaderNodeCameraData'); mr=N.new('ShaderNodeMapRange'); mr.inputs[1].default_value=a; mr.inputs[2].default_value=z; mr.inputs[4].default_value=mx; T.new(cd.outputs['View Distance'],mr.inputs[0])
+            em=N.new('ShaderNodeEmission'); em.inputs[0].default_value=rgb(fc); x=N.new('ShaderNodeMixShader'); T.new(mr.outputs[0],x.inputs[0]); T.new(s,x.inputs[1]); T.new(em.outputs[0],x.inputs[2]); T.new(x.outputs[0],o.inputs[0])
+    return e
+from place import PLACE
+
 from bpy_extras.object_utils import world_to_camera_view
 PZ=[0]; PEOPLE=[]
 def palms(spots,H,leaf='#3f8f35',trunk='#7d5a3a',seed=0,n=15):
@@ -37,23 +53,7 @@ def dinosaur():
         tube(pts,[.17*(1-.6*i/len(pts)) for i in range(len(pts))],lava)
     r=random.Random(5); sm=[rockmesh(mat(c,1,nz=.12,ns=2),i+9,.35) for i,c in enumerate(('#6f6663','#8f8580','#b0a49b'))]
     for i in range(150): t=(i/150)**.8; rad=.35+1.5*t; inst(sm[min(2,int(t*3.4))],(cx+3.6*t**1.4+rad*.7*r.uniform(-1,1),cy+rad*r.uniform(-.6,.6),4.75+2.2*t+rad*.45*r.uniform(-1,1)),r.random()*6,r.uniform(.16,.32)*(1+1.7*t),r.random()*6)
-    # sauropod
-    x,y=4.9,2.5; z=H(x,y)-.05; g=mat('#6b9f5b',.6,kind='dino',col2='#3f7a4a',bump=.22)
-    P=[tube([(x+4.3,y+.7,z+.5),(x+3.5,y+.5,z+.62),(x+2.4,y+.25,z+1.15),(x+1.3,y,z+1.75),(x+.2,y,z+1.95),(x-.9,y,z+1.95),(x-1.7,y-.1,z+2.5),(x-2.15,y-.2,z+3.35),(x-2.5,y-.3,z+4.1),(x-2.95,y-.35,z+4.3)],[.03,.09,.26,.58,.86,.72,.42,.3,.24,.2],g,12), ball((x-3.0,y-.36,z+4.32),.3,g,(1.15,.85,.85)), ball((x-3.3,y-.37,z+4.22),.22,g,(1.25,.95,.7)), ball((x-3.0,y-.36,z+4.52),.13,g,(1.2,.9,.8))]
-    for dx,dy,b in ((-.95,-.45,-1),(-.6,.45,-1),(1.0,-.5,1),(1.35,.4,1)):
-        P.append(tube([(x+dx,y+dy,z+1.6),(x+dx+.12*b,y+dy*1.1,z+1.0),(x+dx-.04*b,y+dy*1.1,z+.45),(x+dx,y+dy*1.1,z+.06)],[.42,.33,.23,.27],g,8))
-        P.append(ball((x+dx+.02*b,y+dy*.95,z+1.62),.5,g,(1.05,.8,1.25)))
-        P.append(ball((x+dx-.08,y+dy*1.1,z+.08),.26,g,(1.15,1,.5)))
-    body=merge(P,.055,10); bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); be=body.evaluated_get(dg); inv=body.matrix_world.inverted()
-    for dx,dy in ((-.95,-.45),(1.0,-.5)):
-        for i in range(3): ball((x+dx-.3+.02*i,y+dy*1.1-.18+.13*i,z+.07),.07,mat('#e8dcb4',.4),(.8,1,.9),2)
-    ex,ey,ez=x-3.13,y-.36-.235,z+4.42; ball((ex,ey,ez),.085,mat('#ffffff',.1,coat=1),(1,.6,1)); ball((ex-.012,ey-.034,ez),.055,mat('#2a1a0c',.05,coat=1),(1,.6,1.1)); ball((ex-.03,ey-.066,ez+.024),.016,mat('#ffffff',.2,emit=2),sub=2)
-    ball((x-3.5,y-.5,z+4.3),.025,mat('#26371f',.8),sub=2); tube([(x-3.52,y-.42,z+4.14),(x-3.35,y-.575,z+4.12),(x-3.1,y-.6,z+4.17),(x-2.98,y-.58,z+4.24)],[.012]*4,mat('#2b3f22',.8))
-    for i in range(18):
-        t=i/17; cxx=x-1.5+4.7*t; yy=y-.02+.5*max(0,t-.35)
-        ok,hit,nn,_=be.ray_cast(inv@Vector((cxx,yy,z+6)),(inv.to_3x3()@Vector((0,0,-1))).normalized())
-        if ok:
-            hit=body.matrix_world@hit; k=1-.55*t; o=cyl(hit+Vector((0,0,.1*k)),.13*k,.34*k,mat('#d98a3f',.5),0,12); o.rotation_euler=(0,.25,0)
+    PLACE['dinosaur'](put,H)
     # planting
     jung=[(-10.2,-.6,2.6),(-9.3,.7,3.1),(-3.4,3.2,2.7),(-2.5,4.4,3.3),(1.0,4.2,3.0),(2.0,5.2,2.6),(9.4,.9,3.0),(10.4,-.2,2.5),(8.9,3.4,3.3),(-7.9,2.4,2.4)]
     palms(jung,H,'#3c8a30',seed=2)
@@ -83,8 +83,6 @@ def dinosaur():
         for a in range(5): ball((px+.035*math.cos(a*1.257),py-.01,z0+.035*math.sin(a*1.257)),.026,fl[i%3],(1,.6,1),1)
         ball((px,py-.03,z0),.02,mat('#ffb52e',.5),sub=1)
     for i in range(34): a=i/34*6.28; px,py=6.3+3.55*math.cos(a),-1.5+1.17*math.sin(a); inst(ROCK[i%5],(px,max(F+.15,py),H(px,py)+.02),r.random()*6,r.uniform(.08,.26))
-    pt=mat('#7a5648',.7)
-    for px,py,pz,q in ((-.6,8,5.3,.8),(1.3,10,5.8,.6)): mk([(px-q,py,pz+.32*q),(px-.3*q,py-.12,pz+.08*q),(px,py-.3*q,pz),(px+.3*q,py-.12,pz+.08*q),(px+q,py,pz+.36*q),(px,py+.25*q,pz),(px-.05*q,py-.62*q,pz+.1*q)],[(0,1,5),(1,2,5),(2,3,5),(3,4,5),(1,6,3,2)],pt,False)
     b=mat('#efe4c6',.6,bump=.3); fx=-5.6; zf=-1.15
     tube([(fx-1.2+.4*i,F-.05,zf+.16*math.sin(i*.75)) for i in range(9)],[.05,.06,.075,.08,.075,.06,.045,.03,.015],b)
     for i in range(20): t=i/19; ball((fx-1.2+3.1*t,F-.07,zf+.16*math.sin(t*8*.75)),.075*(1-.6*t),b,(.55,1,1.2),2)
@@ -115,36 +113,8 @@ def egypt():
         cyl((x,y,z0+h+.12),b*3.2/n*.72,h*3.4/n,mat('#ffb52e',.35,.7),0,4,rot=(0,0,rot+.785),smooth=False)
     pyr(-5.6,9,7.6,5.3,'#d9a75c'); pyr(1.6,17,7.0,5.0,'#d2a05a',.62); pyr(-13.5,20,7,5.2,'#d2a05a',.4)
     st=mat('#e3bf84',.88,nz=.12,ns=3,bump=.5,bs=9); sb=mat('#d8b076',.9,brick=(.6,.26),bump=.4,bs=9); red=mat('#b8432f',.75,nz=.1); tl=mat('#1f8792',.7,nz=.1); gd=mat('#ffc94a',.22,1); blu=mat('#2a5fa8',.7)
-    x,y=6.0,2.6; z=H(x,y)-.05
-    for i in range(4): box((x,y-.1*i+.15,z+.05+.1*i),(6.6-.25*i,3.2-.25*i,.12),st,.02)
-    z+=.42; box((x,y+.9,z+1.35),(5.7,.6,2.7),sb,.03)
-    for d in (-1,1): # pylons
-        px=x+d*2.75; k=8
-        me=[(px-.55,y-.55,z),(px+.55,y-.55,z),(px+.55,y+.7,z),(px-.55,y+.7,z),(px-.42,y-.4,z+3.3),(px+.42,y-.4,z+3.3),(px+.42,y+.6,z+3.3),(px-.42,y+.6,z+3.3)]
-        mk(me,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)],sb,False); box((px,y+.1,z+3.4),(1.05,1.2,.2),st,.05); box((px,y+.1,z+3.26),(.95,1.1,.08),tl,.01)
-        for q in range(5): # painted reliefs
-            zz=z+.6+q*.5; yy=y-.55+.15*(zz-z)/3.3-.012; 
-            for c in range(3): 
-                xx=px-.27+c*.27; k=(q*3+c+(d>0))%5; m_=[red,tl,blu,gd,red][k]
-                if k%2: ball((xx,yy,zz),.085,m_,(1,.18,1),2)
-                else: box((xx,yy,zz),(.13,.03,.2),m_,.01)
-        cyl((px+d*-.05,y-.68,z+2.2),.03,4.2,mat('#7a4a2a',.8),.02,10); mk([(px,y-.68,z+4.25),(px+.75,y-.6,z+4.1),(px+.7,y-.75,z+3.9),(px,y-.68,z+3.85)],[(0,1,2,3)],red if d<0 else tl,False)
-    for i in range(4):
-        cx=x-1.5+i*1.0; cyl((cx,y-.35,z+.08),.34,.16,st,bevel=.03,v=40); cyl((cx,y-.35,z+1.15),.25,2.1,st,.215,40)
-        for q,m_ in enumerate((tl,red,gd,blu,red,tl)): cyl((cx,y-.35,z+.34+q*.3),.258-.006*q,.07,m_,v=40)
-        cyl((cx,y-.35,z+2.32),.2,.34,tl,.37,40); 
-        for a in range(12): aa=a/12*6.283; tube([(cx+.2*math.cos(aa),y-.35+.2*math.sin(aa),z+2.15),(cx+.37*math.cos(aa),y-.35+.37*math.sin(aa),z+2.48)],[.028,.045],gd if a%2 else red)
-        box((cx,y-.35,z+2.56),(.5,.5,.14),st,.02)
-    box((x,y-.2,z+2.8),(4.4,1.2,.34),sb,.03); box((x,y-.25,z+3.03),(4.6,1.35,.14),st,.04)
-    for i in range(22): box((x-2.05+i*.195,y-.815,z+2.8),(.09,.03,.24),[red,tl,gd,blu][i%4],.008)
-    ball((x,y-.9,z+3.1),.2,gd,(1,.4,1)); 
-    for d in (-1,1):
-        for q in range(6): box((x+d*(.3+.13*q),y-.88,z+3.12-.015*q),(.12,.05,.2-.022*q),[tl,blu,red][q%3],.01)
-    for d in (-1,1): # seated statues
-        sx=x+d*.0+d*1.0; sy=y-1.45; sz=z-.34; m_=mat('#cfa46a',.8,nz=.12,bump=.4)
-        box((sx,sy+.1,sz+.25),(.6,.6,.5),m_,.04); box((sx,sy-.2,sz+.3),(.44,.35,.55),m_,.08); ball((sx,sy+.12,sz+.78),.27,m_,(1,.7,1.1)); ball((sx,sy+.05,sz+1.2),.18,m_); ball((sx,sy+.1,sz+1.22),.23,tl,(1.1,.8,1)); ball((sx,sy-.05,sz+1.18),.16,m_)
-        for e in (-1,1): box((sx+e*.17,sy+.02,sz+1.02),(.1,.14,.3),gd,.03)
-    for ox in (2.35,9.75):
+    PLACE['egypt'](put,H)
+    for ox in (4.5,10.35):
         oy=.7; oz=H(ox,oy); cyl((ox,oy,oz+1.75),.36,3.5,mat('#cf9d62',.7,nz=.12,bump=.3),.21,4,rot=(0,0,.785),smooth=False); cyl((ox,oy,oz+3.66),.215,.36,gd,0,4,rot=(0,0,.785),smooth=False); box((ox,oy,oz+.1),(.95,.95,.34),st,.03)
         for q in range(7): box((ox,oy-.262+.014*q,oz+.62+q*.38),(.16,.025,.17),[tl,red,blu][q%3],.01) if q%2 else ball((ox,oy-.262+.014*q,oz+.62+q*.38),.085,[tl,red,blu][q%3],(1,.25,1),2)
     palms([(-10.4,.9,2.9),(-9.5,1.5,3.4),(-3.4,1.2,2.7),(-2.7,2.1,3.2),(-8.0,3.2,2.6),(3.3,4.6,3.0),(10.9,2.2,3.0)],H,'#5c9a38','#8a6540',seed=4)
@@ -154,23 +124,6 @@ def egypt():
         a=r.random()*6.283; k=r.uniform(.98,1.18); px,py=-6.8+3.7*k*math.cos(a),-1.55+1.1*k*math.sin(a)
         if py<F+.1 or (-5.4<px<-1 and -2.0<py<-.7): continue
         inst(gm[i%2],(px,py,H(px,py)-.03),r.random()*6,r.uniform(.5,1.15))
-    # boat
-    bx,by=-7.4,-1.35; wd=mat('#8a552f',.7,nz=.25,ns=5,bump=.4)
-    v=[];f=[];n=24
-    for i in range(n+1):
-        t=i/n*2-1; w=.34*(1-abs(t)**2.4)+.01; zz=-.12+.52*abs(t)**3
-        for q in range(7): a=math.pi*q/6; v.append((bx+1.35*t,by-w*math.cos(a),zz+.22-.24*math.sin(a)))
-    for i in range(n):
-        for q in range(6): k=i*7+q; f.append((k,k+1,k+8,k+7))
-    o=mk(v,f,wd); o.modifiers.new('s','SOLIDIFY').thickness=.04
-    cyl((bx-.05,by,1.15),.03,2.1,wd,.02,10); tube([(bx-.95,by-.04,.72),(bx+.95,by-.04,2.35)],[.022]*2,wd)
-    v=[];f=[];n=14
-    for i in range(n+1):
-        for j in range(n+1):
-            u,w=i/n,j/n; A=Vector((bx-.95,by-.05,.72)); C=Vector((bx+.95,by-.05,2.35)); D=Vector((bx+.75,by-.05,.5)); p=A+(C-A)*u+(D-C)*w*u; v.append((p.x,p.y-.28*math.sin(math.pi*u)*math.sin(math.pi*w),p.z))
-    for i in range(n):
-        for j in range(n): k=i*(n+1)+j; f.append((k,k+1,k+n+2,k+n+1))
-    mk(v,f,mat('#f6e9cc',.85,nz=.05,bump=.2,bs=40,subs=.2))
     for i,(px,py,q) in enumerate([(2.6,-1.9,1.2),(3.15,-2.25,.9),(3.55,-1.75,1.4),(-1.9,.3,1.1)]):
         c=['#b5562f','#1f8792','#c98a3a','#a8432f'][i]; zz=H(px,py); m_=mat(c,.45,nz=.12,coat=.3)
         tube([(px,py,zz),(px,py,zz+.12*q),(px,py,zz+.27*q),(px,py,zz+.4*q),(px,py,zz+.47*q)],[.09*q,.17*q,.17*q,.07*q,.1*q],m_); torus((px,py,zz+.24*q),.165*q,.015,gd)
@@ -248,7 +201,7 @@ def cyberpunk():
             xx=x-.95+.17*i; q=r.choice(['#ff6a4a','#ffd24a','#7ae06a','#ff9ac0','#7ad0ff']); ball((xx,y-.45+.12*(i%2),.88),.07,mat(q,.4),sub=2) if kind else cyl((xx,y-.45,.93),.045,.2,mat(q,.2,emit=.4),.03,12)
         for q in range(2): box((x,y+.4,1.0+.3*q),(2,.18,.03),wood,.005); [box((x-.9+.2*i,y+.36,1.08+.3*q),(.12,.12,.14),mat(r.choice(NE+['#f4e4c0']),.5,emit=.35),.015) for i in range(10)]
         light('POINT',(x,y-.6,1.25),22,'#ffb070',.2)
-    stall(-7.6,'#e0357c','#f4d8e4',1); stall(3.9,'#1f9fc8','#e4f4f8',0); stall(7.6,'#e8982a','#fff0d0',1)
+    PLACE['cyberpunk'](put,H,light)
     # vending machines, lamps, planters
     for x,c in ((-5.7,NE[1]),(5.7,NE[0]),(-10.1,NE[4])): box((x,2.0,.75),(.7,.5,1.5),mat('#2b2f4c',.35,.5),.04); box((x-.07,1.73,.9),(.45,.03,.95),mat(c,.4,emit=2.2),.01); [box((x-.2+.13*i,1.7,.6+.2*j),(.07,.04,.13),mat(r.choice(['#ffffff','#ffd24a','#ff5a5a','#2a2f4c']),.4,emit=.8),.01) for i in range(3) for j in range(4)]
     for x in (-4.6,1.9,9.8,-9.0):
@@ -263,7 +216,6 @@ def cyberpunk():
         ball((x+.02*q,y,z+.17*q),.24*q,mat('#0d1830',.04,.6,coat=1),(1.5,.85,.75)); 
         for d in (-1,1): ball((x+d*.45*q,y-.18*q,z-.17*q),.13*q,mat('#22263c',.4,.8),(1.2,.7,.6)); ball((x+d*.45*q,y-.18*q,z-.24*q),.1*q,mat('#7af0ff',.5,emit=10),(1.2,.7,.25))
         ball((x+.84*q,y-.06,z),.05*q,mat('#fff2d0',.5,emit=14),sub=2); box((x-.88*q,y-.05,z+.03),(.03,.26*q,.06*q),mat('#ff2040',.5,emit=9),.01); tube([(x-.6*q,y-.2*q,z+.02),(x+.5*q,y-.2*q,z+.02)],[.012]*2,mat(c,.5,emit=4))
-    car(-2.6,1.4,3.5,'#ff3f9a',.95); car(8.6,.6,4.3,'#ffa52a',.9); car(1.0,8,5.6,'#30b8ff',.9); car(-9.6,1.5,4.5,'#30d8b0',.75)
     # tunnel with a train under the street
     box((4.6,F+.15,-1.3),(9.0,.5,1.1),mat('#0c0d1c',.9),.02)
     for i in range(10): box((.2+i*.98,F-.1,-1.3),(.09,.3,1.15),mt,.01)
@@ -324,7 +276,11 @@ if __name__=='__main__':
         print('R',n,round(time.time()-t0),flush=True)
         for o in list(bpy.data.objects):
             if o.type in('MESH','CURVE') or (o.type=='LIGHT' and o.data.type=='POINT'): bpy.data.objects.remove(o)
-        for i,d in enumerate(PEOPLE): person(-1.8+1.2*i,d)
+        cam(t=(0,0,.93),width=4*1.3)
+        for i in range(4): put(dict(dinosaur='dino',egypt='egypt',cyberpunk='cyber')[n]+str(i),(-1.95+1.3*i,0,0),h=1.75,rz=PLACE['turn'].get(n+str(i),.25))
         if n=='cyberpunk': light('AREA',(0,-6,4),220,'#d8c8ff',4)
-        cam(t=(0,0,.72),width=4.8); render(f'o2/{n}-people.png',*((960,360) if hi else (480,180)),64 if hi else 16)
+        light('AREA',(-2,-7,3),90,'#fff4e4',4)
+        if hi: s=1200,450
+        else: s=600,225
+        render(f'o2/{n}-people.png',*s,64 if hi else 16)
     print('T',n,round(time.time()-t0),flush=True)
