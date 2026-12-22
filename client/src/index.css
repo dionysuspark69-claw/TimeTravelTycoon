@@ -70,7 +70,10 @@ canvas {
 /* On phones the game fits the screen exactly: scene on top, the open tab
    scrolls, tabs at the bottom. On its side, scene and menu share the width. */
 @media (max-width: 767px), (max-height: 500px) {
-  .game-shell { height: calc(var(--app-height, 100vh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 0; }
+  /* Pinned to the screen's edges instead of given a height: the ad script forces
+     "height: auto !important" on everything around an ad, which would let the
+     menu push the scene and the tabs off the screen. */
+  .game-shell { position: fixed; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); width: auto; min-height: 0; }
   .game-scene { height: auto; flex: 1 1 44%; min-height: max(40%, 220px); }
   .game-menu { flex: 0 1 auto; max-height: 56%; }
   .game-menu:has([role="tablist"]) { flex: 1 1 56%; }
@@ -133,7 +136,7 @@ canvas {
 }
 
 /* ---- Living scenes: a clean glass look over the 3D view. */
-.living { --era-deep: #1b1318; --era-card: rgba(255, 240, 225, 0.065); background: #1b1318; height: calc(var(--app-height, 100vh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 0; }
+.living { --era-deep: #1b1318; --era-card: rgba(255, 240, 225, 0.065); background: #1b1318; position: fixed; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); width: auto; min-height: 0; }
 .living .game-scene { height: auto; flex: 1 1 58%; min-height: max(42%, 220px); touch-action: pan-y; }
 .living .game-menu {
   position: relative; z-index: 11; margin-top: -22px; flex: 0 1 44%; max-height: 56%;

@@ -345,8 +345,8 @@ export function UpgradePanel() {
       </div>
       
       {(isExpanded || living) && (
-        <div className={`px-2 pb-2 flex-1 min-h-0 ${isExpanded ? "" : "menu-closed"}`}>
-          <Tabs value={tab} onValueChange={setTab} className="w-full h-full flex flex-col">
+        <div className={`px-2 pb-2 flex-1 min-h-0 flex flex-col ${isExpanded ? "" : "menu-closed"}`}>
+          <Tabs value={tab} onValueChange={setTab} className="w-full flex-1 min-h-0 flex flex-col">
         <TabsList
           className="dock grid w-full grid-cols-6 bg-black/30 shrink-0 phone:order-last phone:mt-2"
           onPointerDownCapture={() => { tabBefore.current = tab; }}
