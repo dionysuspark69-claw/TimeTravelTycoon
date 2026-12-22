@@ -1,5 +1,6 @@
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useMissions } from "@/lib/stores/useMissions";
+import { getPrestigeRequirements } from "@/lib/balance";
 import { formatChronoValue } from "@/lib/utils";
 
 export function NextGoalWidget() {
@@ -46,7 +47,7 @@ export function NextGoalWidget() {
     goal = `Buy ${timeMachineCount + 1}th Time Machine`;
     current = timeMachineCount;
     target = 5;
-  } else if (prestigeLevel === 0 && totalEarned >= 10_000_000) {
+  } else if (prestigeLevel === 0 && totalEarned >= getPrestigeRequirements(0).earnReq && timeMachineLevel >= getPrestigeRequirements(0).levelReq) {
     goal = "Ready to Prestige!";
     current = 1;
     target = 1;

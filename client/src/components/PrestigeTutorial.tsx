@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useMenu } from "@/lib/stores/useMenu";
-import { getPrestigeRequirements } from "@/lib/utils";
+import { getPrestigeRequirements } from "@/lib/balance";
 
 /** Opens the prestige window by itself, once, the first time a player can use it. */
 export function PrestigeTutorial() {

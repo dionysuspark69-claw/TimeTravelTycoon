@@ -7,7 +7,7 @@ import { useMissions } from "./useMissions";
 import { useManagers } from "./useManagers";
 import { usePrestigePerks } from "./usePrestigePerks";
 import { toast } from "sonner";
-import { getPrestigeRequirements, getPrestigePoints } from "../utils";
+import { UPGRADE_COSTS, getEraCost, getPrestigeMultiplier, getPrestigePoints, getPrestigeRequirements } from "../balance";
 import { useSettings } from "./useSettings";
 import { validateAndSanitizeGameState } from "../savevalidation";
 import { getTripParams } from "../tripParams";
@@ -34,40 +34,13 @@ export interface TimePeriod {
   };
 }
 
-/**
- * Computes the unlock cost for a destination based on its index.
- * 
- * Scaling Strategy:
- * - First 6 destinations (indices 0-5): Manual costs for smooth onboarding [0, 500, 1500, 2000, 3500, 5000]
- * - Remaining destinations (indices 6+): Exponential scaling with base 20,000 and exponent 1.22
- * - Costs are rounded to nearest 5,000 for clean numbers
- * 
- * This hybrid approach preserves the early game experience while making
- * mid/late game destinations ~1.6x more expensive to extend progression.
- */
-function computeUnlockCost(index: number): number {
-  // First 6 destinations (0-5) keep their current costs
-  const manualCosts = [0, 500, 1500, 2000, 3500, 5000];
-  if (index < 6) {
-    return manualCosts[index];
-  }
-  
-  // Remaining destinations use exponential scaling
-  const baseCost = 20000;
-  const exponent = 1.22;
-  const cost = baseCost * Math.pow(exponent, index - 6);
-  
-  // Round to nearest 5000
-  return Math.round(cost / 5000) * 5000;
-}
-
 export const TIME_PERIODS: TimePeriod[] = [
   {
     id: "dinosaur",
     name: "Dinosaur Era",
     era: "65 Million BC",
     baseFare: 10,
-    unlockCost: computeUnlockCost(0),
+    unlockCost: getEraCost(0),
     color: "#2ecc71",
     description: "Watch the mighty dinosaurs roam!",
     speedModifier: 1.0,
@@ -81,7 +54,7 @@ export const TIME_PERIODS: TimePeriod[] = [
     name: "Ancient Egypt",
     era: "2500 BC",
     baseFare: 25,
-    unlockCost: computeUnlockCost(1),
+    unlockCost: getEraCost(1),
     color: "#f39c12",
     description: "Visit the pyramids being built!",
     speedModifier: 0.8,
@@ -96,7 +69,7 @@ export const TIME_PERIODS: TimePeriod[] = [
     name: "Ancient Rome",
     era: "100 AD",
     baseFare: 40,
-    unlockCost: computeUnlockCost(2),
+    unlockCost: getEraCost(2),
     color: "#c0392b",
     description: "Witness the glory of the Roman Empire!",
     speedModifier: 1.1,
@@ -110,8 +83,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "medieval",
     name: "Medieval Times",
     era: "1200 AD",
-    baseFare: 50,
-    unlockCost: computeUnlockCost(3),
+    baseFare: 60,
+    unlockCost: getEraCost(3),
     color: "#9b59b6",
     description: "Experience knights and castles!",
     speedModifier: 1.0,
@@ -125,8 +98,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "viking",
     name: "Viking Age",
     era: "900 AD",
-    baseFare: 60,
-    unlockCost: computeUnlockCost(4),
+    baseFare: 73,
+    unlockCost: getEraCost(4),
     color: "#34495e",
     description: "Sail with legendary Norse warriors!",
     speedModifier: 0.9,
@@ -139,8 +112,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "renaissance",
     name: "Renaissance",
     era: "1500 AD",
-    baseFare: 75,
-    unlockCost: computeUnlockCost(5),
+    baseFare: 100,
+    unlockCost: getEraCost(5),
     color: "#e67e22",
     description: "Witness the rebirth of art and science!",
     speedModifier: 1.2,
@@ -153,8 +126,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "industrial",
     name: "Industrial Revolution",
     era: "1850 AD",
-    baseFare: 100,
-    unlockCost: computeUnlockCost(6),
+    baseFare: 110,
+    unlockCost: getEraCost(6),
     color: "#95a5a6",
     description: "See the age of steam and steel!",
     speedModifier: 1.5,
@@ -169,7 +142,7 @@ export const TIME_PERIODS: TimePeriod[] = [
     name: "Wild West",
     era: "1880 AD",
     baseFare: 125,
-    unlockCost: computeUnlockCost(7),
+    unlockCost: getEraCost(7),
     color: "#e74c3c",
     description: "Live the cowboy adventure!",
     speedModifier: 0.7,
@@ -184,7 +157,7 @@ export const TIME_PERIODS: TimePeriod[] = [
     name: "Roaring Twenties",
     era: "1925 AD",
     baseFare: 175,
-    unlockCost: computeUnlockCost(8),
+    unlockCost: getEraCost(8),
     color: "#f1c40f",
     description: "Dance through the jazz age!",
     speedModifier: 1.3,
@@ -198,8 +171,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "spaceage",
     name: "Space Age",
     era: "1969 AD",
-    baseFare: 225,
-    unlockCost: computeUnlockCost(9),
+    baseFare: 430,
+    unlockCost: getEraCost(9),
     color: "#3498db",
     description: "Join the race to the moon!",
     speedModifier: 1.8,
@@ -213,8 +186,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "future",
     name: "Future City",
     era: "2500 AD",
-    baseFare: 300,
-    unlockCost: computeUnlockCost(10),
+    baseFare: 660,
+    unlockCost: getEraCost(10),
     color: "#1abc9c",
     description: "See the world of tomorrow!",
     speedModifier: 2.0,
@@ -228,8 +201,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "cyberpunk",
     name: "Cyberpunk Metropolis",
     era: "2077 AD",
-    baseFare: 350,
-    unlockCost: computeUnlockCost(11),
+    baseFare: 410,
+    unlockCost: getEraCost(11),
     color: "#e91e63",
     description: "Neon-lit streets and corporate intrigue!",
     speedModifier: 1.6,
@@ -244,7 +217,7 @@ export const TIME_PERIODS: TimePeriod[] = [
     name: "Far Future",
     era: "5000 AD",
     baseFare: 500,
-    unlockCost: computeUnlockCost(12),
+    unlockCost: getEraCost(12),
     color: "#9b59b6",
     description: "Explore the distant future!",
     speedModifier: 0.5,
@@ -258,8 +231,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "triassic",
     name: "Triassic Period",
     era: "230 Million BC",
-    baseFare: 550,
-    unlockCost: computeUnlockCost(13),
+    baseFare: 1700,
+    unlockCost: getEraCost(13),
     color: "#8B4513",
     description: "Dawn of the dinosaurs!",
     speedModifier: 0.9,
@@ -272,8 +245,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "cambrian",
     name: "Cambrian Explosion",
     era: "540 Million BC",
-    baseFare: 600,
-    unlockCost: computeUnlockCost(14),
+    baseFare: 1700,
+    unlockCost: getEraCost(14),
     color: "#20B2AA",
     description: "Witness life's grand diversity burst!",
     speedModifier: 0.7,
@@ -286,8 +259,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "iceage",
     name: "Ice Age",
     era: "12,000 BC",
-    baseFare: 650,
-    unlockCost: computeUnlockCost(15),
+    baseFare: 1900,
+    unlockCost: getEraCost(15),
     color: "#B0E0E6",
     description: "Brave the frozen tundra!",
     speedModifier: 0.6,
@@ -300,8 +273,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "stoneage",
     name: "Stone Age",
     era: "10,000 BC",
-    baseFare: 700,
-    unlockCost: computeUnlockCost(16),
+    baseFare: 1800,
+    unlockCost: getEraCost(16),
     color: "#A0522D",
     description: "Experience humanity's first steps!",
     speedModifier: 0.8,
@@ -314,8 +287,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "bronzeage",
     name: "Bronze Age",
     era: "3000 BC",
-    baseFare: 750,
-    unlockCost: computeUnlockCost(17),
+    baseFare: 2000,
+    unlockCost: getEraCost(17),
     color: "#CD7F32",
     description: "See the birth of civilization!",
     speedModifier: 1.0,
@@ -328,8 +301,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "mesopotamia",
     name: "Ancient Mesopotamia",
     era: "3500 BC",
-    baseFare: 800,
-    unlockCost: computeUnlockCost(18),
+    baseFare: 1800,
+    unlockCost: getEraCost(18),
     color: "#DAA520",
     description: "Visit the cradle of civilization!",
     speedModifier: 0.9,
@@ -342,8 +315,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "greece",
     name: "Ancient Greece",
     era: "500 BC",
-    baseFare: 850,
-    unlockCost: computeUnlockCost(19),
+    baseFare: 1400,
+    unlockCost: getEraCost(19),
     color: "#4169E1",
     description: "Walk with philosophers and heroes!",
     speedModifier: 1.1,
@@ -357,8 +330,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "china",
     name: "Ancient China",
     era: "200 BC",
-    baseFare: 900,
-    unlockCost: computeUnlockCost(20),
+    baseFare: 1700,
+    unlockCost: getEraCost(20),
     color: "#DC143C",
     description: "Discover the Great Wall and Silk Road!",
     speedModifier: 1.2,
@@ -372,8 +345,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "mayan",
     name: "Mayan Empire",
     era: "600 AD",
-    baseFare: 950,
-    unlockCost: computeUnlockCost(21),
+    baseFare: 2900,
+    unlockCost: getEraCost(21),
     color: "#228B22",
     description: "Explore mysterious jungle temples!",
     speedModifier: 0.8,
@@ -387,8 +360,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "aztec",
     name: "Aztec Empire",
     era: "1400 AD",
-    baseFare: 1000,
-    unlockCost: computeUnlockCost(22),
+    baseFare: 3100,
+    unlockCost: getEraCost(22),
     color: "#FF4500",
     description: "Witness the power of Tenochtitlan!",
     speedModifier: 0.9,
@@ -401,8 +374,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "inca",
     name: "Inca Empire",
     era: "1450 AD",
-    baseFare: 1100,
-    unlockCost: computeUnlockCost(23),
+    baseFare: 3700,
+    unlockCost: getEraCost(23),
     color: "#FFD700",
     description: "Trek to Machu Picchu's heights!",
     speedModifier: 0.7,
@@ -415,8 +388,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "feudaljapan",
     name: "Feudal Japan",
     era: "1200 AD",
-    baseFare: 1200,
-    unlockCost: computeUnlockCost(24),
+    baseFare: 3500,
+    unlockCost: getEraCost(24),
     color: "#E75480",
     description: "Train with samurai warriors!",
     speedModifier: 1.1,
@@ -429,8 +402,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "mongol",
     name: "Mongol Empire",
     era: "1250 AD",
-    baseFare: 1300,
-    unlockCost: computeUnlockCost(25),
+    baseFare: 6400,
+    unlockCost: getEraCost(25),
     color: "#8B0000",
     description: "Ride with the great Khan!",
     speedModifier: 1.5,
@@ -443,8 +416,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "discovery",
     name: "Age of Discovery",
     era: "1492 AD",
-    baseFare: 1400,
-    unlockCost: computeUnlockCost(26),
+    baseFare: 4300,
+    unlockCost: getEraCost(26),
     color: "#4682B4",
     description: "Sail to new worlds!",
     speedModifier: 1.3,
@@ -457,8 +430,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "frenchrev",
     name: "French Revolution",
     era: "1789 AD",
-    baseFare: 1500,
-    unlockCost: computeUnlockCost(27),
+    baseFare: 6500,
+    unlockCost: getEraCost(27),
     color: "#0055A4",
     description: "Liberty, equality, fraternity!",
     speedModifier: 0.9,
@@ -471,8 +444,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "americanrev",
     name: "American Revolution",
     era: "1776 AD",
-    baseFare: 1600,
-    unlockCost: computeUnlockCost(28),
+    baseFare: 6200,
+    unlockCost: getEraCost(28),
     color: "#B22234",
     description: "Witness the birth of a nation!",
     speedModifier: 1.0,
@@ -485,8 +458,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "victorian",
     name: "Victorian Era",
     era: "1860 AD",
-    baseFare: 1700,
-    unlockCost: computeUnlockCost(29),
+    baseFare: 5600,
+    unlockCost: getEraCost(29),
     color: "#800020",
     description: "Experience British elegance!",
     speedModifier: 1.4,
@@ -499,8 +472,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "ww1",
     name: "World War I",
     era: "1918 AD",
-    baseFare: 1800,
-    unlockCost: computeUnlockCost(30),
+    baseFare: 11000,
+    unlockCost: getEraCost(30),
     color: "#556B2F",
     description: "The war to end all wars!",
     speedModifier: 0.8,
@@ -513,8 +486,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "ww2",
     name: "World War II",
     era: "1945 AD",
-    baseFare: 1900,
-    unlockCost: computeUnlockCost(31),
+    baseFare: 11220,
+    unlockCost: getEraCost(31),
     color: "#2F4F4F",
     description: "History's greatest conflict!",
     speedModifier: 0.7,
@@ -527,8 +500,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "moonlanding",
     name: "Moon Landing",
     era: "1969 AD",
-    baseFare: 2000,
-    unlockCost: computeUnlockCost(32),
+    baseFare: 7700,
+    unlockCost: getEraCost(32),
     color: "#C0C0C0",
     description: "One small step for man!",
     speedModifier: 1.6,
@@ -541,8 +514,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "digital",
     name: "Digital Age",
     era: "2000 AD",
-    baseFare: 2100,
-    unlockCost: computeUnlockCost(33),
+    baseFare: 9000,
+    unlockCost: getEraCost(33),
     color: "#00CED1",
     description: "The dawn of the internet!",
     speedModifier: 1.7,
@@ -555,8 +528,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "atlantis",
     name: "Atlantis",
     era: "Mythical",
-    baseFare: 2200,
-    unlockCost: computeUnlockCost(34),
+    baseFare: 10000,
+    unlockCost: getEraCost(34),
     color: "#00BFFF",
     description: "Discover the lost city beneath the waves!",
     speedModifier: 0.8,
@@ -569,8 +542,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "camelot",
     name: "Camelot",
     era: "Mythical",
-    baseFare: 2300,
-    unlockCost: computeUnlockCost(35),
+    baseFare: 9400,
+    unlockCost: getEraCost(35),
     color: "#FFD700",
     description: "Join King Arthur's round table!",
     speedModifier: 1.0,
@@ -583,8 +556,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "olympus",
     name: "Mount Olympus",
     era: "Mythical",
-    baseFare: 2400,
-    unlockCost: computeUnlockCost(36),
+    baseFare: 10404,
+    unlockCost: getEraCost(36),
     color: "#FFFACD",
     description: "Mingle with the Greek gods!",
     speedModifier: 1.2,
@@ -597,8 +570,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "steampunk",
     name: "Steampunk Era",
     era: "Alternate 1890s",
-    baseFare: 2500,
-    unlockCost: computeUnlockCost(37),
+    baseFare: 11220,
+    unlockCost: getEraCost(37),
     color: "#B87333",
     description: "Brass, steam, and Victorian sci-fi!",
     speedModifier: 1.3,
@@ -611,8 +584,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "dieselpunk",
     name: "Dieselpunk Era",
     era: "Alternate 1940s",
-    baseFare: 2600,
-    unlockCost: computeUnlockCost(38),
+    baseFare: 14280,
+    unlockCost: getEraCost(38),
     color: "#696969",
     description: "Diesel engines and art deco!",
     speedModifier: 1.4,
@@ -625,8 +598,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "postapoc",
     name: "Post-Apocalypse",
     era: "2150 AD",
-    baseFare: 2700,
-    unlockCost: computeUnlockCost(39),
+    baseFare: 24000,
+    unlockCost: getEraCost(39),
     color: "#8B4726",
     description: "Survive the wasteland!",
     speedModifier: 0.6,
@@ -639,8 +612,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "mars",
     name: "Mars Colony",
     era: "2250 AD",
-    baseFare: 2800,
-    unlockCost: computeUnlockCost(40),
+    baseFare: 20000,
+    unlockCost: getEraCost(40),
     color: "#CD5C5C",
     description: "Red planet pioneers!",
     speedModifier: 1.5,
@@ -653,8 +626,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "asteroid",
     name: "Asteroid Belt",
     era: "2300 AD",
-    baseFare: 2900,
-    unlockCost: computeUnlockCost(41),
+    baseFare: 25000,
+    unlockCost: getEraCost(41),
     color: "#778899",
     description: "Mine the cosmic frontier!",
     speedModifier: 1.4,
@@ -667,8 +640,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "jupiter",
     name: "Jupiter Station",
     era: "2400 AD",
-    baseFare: 3000,
-    unlockCost: computeUnlockCost(42),
+    baseFare: 24000,
+    unlockCost: getEraCost(42),
     color: "#DEB887",
     description: "Orbit the gas giant!",
     speedModifier: 1.6,
@@ -681,8 +654,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "interstellar",
     name: "Interstellar Age",
     era: "3000 AD",
-    baseFare: 3200,
-    unlockCost: computeUnlockCost(43),
+    baseFare: 22000,
+    unlockCost: getEraCost(43),
     color: "#191970",
     description: "Cross the stars!",
     speedModifier: 1.8,
@@ -695,8 +668,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "galactic",
     name: "Galactic Empire",
     era: "4000 AD",
-    baseFare: 3400,
-    unlockCost: computeUnlockCost(44),
+    baseFare: 18360,
+    unlockCost: getEraCost(44),
     color: "#4B0082",
     description: "Rule the galaxy!",
     speedModifier: 1.9,
@@ -709,8 +682,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "singularity",
     name: "The Singularity",
     era: "6000 AD",
-    baseFare: 3600,
-    unlockCost: computeUnlockCost(45),
+    baseFare: 28000,
+    unlockCost: getEraCost(45),
     color: "#FF00FF",
     description: "Transcend humanity!",
     speedModifier: 0.9,
@@ -723,8 +696,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "postscarcity",
     name: "Post-Scarcity",
     era: "7500 AD",
-    baseFare: 3800,
-    unlockCost: computeUnlockCost(46),
+    baseFare: 17000,
+    unlockCost: getEraCost(46),
     color: "#7FFFD4",
     description: "Unlimited abundance!",
     speedModifier: 2.0,
@@ -737,8 +710,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "timeloop",
     name: "Time Loop Nexus",
     era: "10,000 AD",
-    baseFare: 4000,
-    unlockCost: computeUnlockCost(47),
+    baseFare: 27000,
+    unlockCost: getEraCost(47),
     color: "#00FF7F",
     description: "Stuck in infinite recursion!",
     speedModifier: 0.5,
@@ -751,8 +724,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "multiversal",
     name: "Multiversal Hub",
     era: "100,000 AD",
-    baseFare: 4500,
-    unlockCost: computeUnlockCost(48),
+    baseFare: 22000,
+    unlockCost: getEraCost(48),
     color: "#9400D3",
     description: "Where all realities converge!",
     speedModifier: 1.5,
@@ -765,8 +738,8 @@ export const TIME_PERIODS: TimePeriod[] = [
     id: "temporal",
     name: "Temporal Singularity",
     era: "Γê₧",
-    baseFare: 5000,
-    unlockCost: computeUnlockCost(49),
+    baseFare: 44000,
+    unlockCost: getEraCost(49),
     color: "#FF1493",
     description: "Beyond time and space!",
     speedModifier: 1.0,
@@ -1118,67 +1091,67 @@ export const useIdleGame = create<IdleGameState>()(
     
     getTimeMachineUpgradeCost: (quantity: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(100, 1.7, state.timeMachineLevel, quantity);
+      return state.calculateBulkCost(...UPGRADE_COSTS.timeMachine, state.timeMachineLevel, quantity);
     },
     
     getCapacityUpgradeCost: (quantity: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(50, 1.6, state.timeMachineCapacity, quantity);
+      return state.calculateBulkCost(...UPGRADE_COSTS.capacity, state.timeMachineCapacity, quantity);
     },
     
     getSpeedUpgradeCost: (quantity: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(75, 1.65, state.timeMachineSpeed, quantity);
+      return state.calculateBulkCost(...UPGRADE_COSTS.speed, state.timeMachineSpeed, quantity);
     },
     
     getCustomerRateUpgradeCost: (quantity: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(200, 1.8, state.customerGenerationRate, quantity);
+      return state.calculateBulkCost(...UPGRADE_COSTS.customerRate, state.customerGenerationRate, quantity);
     },
     
     getTimeMachineBuyCost: (quantity: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(10000, 3, state.timeMachineCount, quantity);
+      return state.calculateBulkCost(...UPGRADE_COSTS.machine, state.timeMachineCount, quantity);
     },
     
     getQueueSizeCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(150, 1.5, state.queueSize, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.queueSize, state.queueSize, qty);
     },
     
     getBoardingSpeedCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(80, 1.55, state.boardingSpeed, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.boardingSpeed, state.boardingSpeed, qty);
     },
     
     getVipChanceCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(500, 1.9, state.vipChance, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.vipChance, state.vipChance, qty);
     },
     
     getTurnaroundCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(120, 1.6, state.turnaroundTime, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.turnaround, state.turnaroundTime, qty);
     },
     
     getArtifactScannerCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(300, 1.7, state.artifactScanner, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.artifactScanner, state.artifactScanner, qty);
     },
     
     getOfflineInfraCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(400, 1.8, state.offlineInfra, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.offlineInfra, state.offlineInfra, qty);
     },
     
     getAutoDispatchCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(1000, 2.0, state.autoDispatch, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.autoDispatch, state.autoDispatch, qty);
     },
     
     getEraExpertiseCost: (qty: number = 1) => {
       const state = get();
-      return state.calculateBulkCost(800, 1.85, state.eraExpertise, qty);
+      return state.calculateBulkCost(...UPGRADE_COSTS.eraExpertise, state.eraExpertise, qty);
     },
     
     upgradeQueueSize: (qty: number = 1) => {
@@ -1342,7 +1315,7 @@ export const useIdleGame = create<IdleGameState>()(
       if (state.timeMachineLevel < levelReq) return;
       if (state.timeMachineCount < countReq) return;
 
-      const points = getPrestigePoints(state.totalEarned);
+      const points = getPrestigePoints(state.totalEarned, state.prestigeLevel);
       const startId = TIME_PERIODS[0].id;
 
       // Clear claimed achievements so players can't re-farm them across prestiges
@@ -1436,7 +1409,7 @@ export const useIdleGame = create<IdleGameState>()(
       const artifactsStore = useArtifacts.getState();
       const artifactBonus = artifactsStore.getDestinationRevenueBonus(state.currentDestination);
       
-      let multiplier = (1 + (state.prestigePoints * 0.1) + managerBonus + artifactBonus + chronoBonus) * destinationMod;
+      let multiplier = getPrestigeMultiplier(state.prestigePoints) * (1 + managerBonus + artifactBonus + chronoBonus) * destinationMod;
       
       const dest = TIME_PERIODS.find(d => d.id === state.currentDestination);
       // High Value trait: additional +25% revenue on top of destination modifier
