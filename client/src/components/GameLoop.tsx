@@ -86,6 +86,7 @@ export function GameLoop() {
       const adRevenueBoost = adBoosts.getRevenueMultiplier();
       const adCustomerBoost = adBoosts.getCustomerMultiplier();
       const adSpeedBoost = adBoosts.getSpeedMultiplier();
+      missions.updateStreak();
       const streakBonus = missions.getStreakBonus();
 
       const bonuses = {
