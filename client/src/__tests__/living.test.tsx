@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Moves, type MoveIndex } from "@/living/person";
 import { Actor, Cast, LINE } from "@/living/cast";
+import { ERAS } from "@/living/eras";
 import { Quaternion, Vector3 } from "three";
-import index from "@/assets/living/egypt/moves.json";
+import index from "@/assets/living/shared/moves.json";
 
-const data = readFileSync("client/src/assets/living/egypt/moves.bin");
+const data = readFileSync("client/src/assets/living/shared/moves.bin");
 const moves = new Moves(index as unknown as MoveIndex, data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer);
 const body = () => ({ fade: { value: 0 }, stepLength: 0.95, setVisible: vi.fn(), pose: vi.fn() });
 const camera = new Vector3(0, 2, 14);
@@ -51,5 +52,20 @@ describe("the queue", () => {
     }
     run(cast, 15);
     expect(cast.actors.filter((a) => a.role !== "off" && a.role !== "line")).toHaveLength(0);
+  });
+});
+
+describe.each(Object.entries(ERAS))("living %s", (name, era) => {
+  const root = "client/src/assets/living/";
+
+  it("has every picture, person and animal it asks for", () => {
+    for (const layer of era.layers) expect(existsSync(`${root}${name}/${layer.file}`), layer.file).toBe(true);
+    for (const creature of era.creatures) expect(existsSync(`${root}${name}/${creature.file}.glb`), creature.file).toBe(true);
+    for (const person of era.people) expect(existsSync(`${root}people/${person.model}.glb`), person.model).toBe(true);
+  });
+
+  it("has a crowd of eight different people who only use recorded moves", () => {
+    expect(new Set(era.people.map((p) => p.model)).size).toBe(8);
+    for (const { habit } of era.people) for (const move of [habit.idle, habit.walk, habit.cheer]) expect(Object.keys(index.clips)).toContain(move);
   });
 });

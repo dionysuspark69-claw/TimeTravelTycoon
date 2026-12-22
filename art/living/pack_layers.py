@@ -1,9 +1,14 @@
-from PIL import Image,ImageFilter; import os,sys,shutil
-S=os.environ.get('WORK','.')+'/'
-for n,b in dict(far=1.6,mid=.5,boat=0,plants=0,station=0,tent=0,front=9).items():
-    f=S+f'art/o4/{n}-hi.png'
+"""python pack_layers.py egypt|dinosaur|rome  -> live/<era>/*.webp"""
+from PIL import Image,ImageDraw,ImageFilter; import json,os,sys
+S=os.environ.get('WORK','.')+'/'; era=sys.argv[1]; src=S+('art/o4' if era=='egypt' else f'art/o5/{era}'); out=S+f'live/{era}'; os.makedirs(out,exist_ok=True)
+for n,b in dict(far=1.6,mid=.5,boat=0,plants=0,station=0,tent=0).items():
+    f=f'{src}/{n}-hi.png'
     if not os.path.exists(f): print('missing',n); continue
     i=Image.open(f).convert('RGBA')
+    if n=='mid' and os.path.exists(f'{src}/patch-hi.png'):  # sunlit ground where the platform stood
+        k=Image.new('L',i.size); w,h=i.size; ImageDraw.Draw(k).polygon([(x*w,y*h) for x,y in json.load(open(f'{src}/info.json'))['floor']],fill=255)
+        i=Image.composite(Image.open(f'{src}/patch-hi.png').convert('RGBA'),i,k.filter(ImageFilter.GaussianBlur(5)))
+    if (era,n)==('dinosaur','plants'): i.paste((0,0,0,0),(int(i.width*.945),0,i.width,int(i.height*.62)))  # leaves of a palm whose trunk is out of the picture
     if b: i=i.convert('RGBa').filter(ImageFilter.GaussianBlur(b)).convert('RGBA')
-    i.save(S+f'live/web/{n}.webp',quality=88,method=4); print(n,os.path.getsize(S+f'live/web/{n}.webp')//1000,'k')
-shutil.copy(S+'art/o4.json',S+'live/web/o4.json')
+    if n=='far': i=i.resize((1280,588),Image.LANCZOS)
+    i.save(f'{out}/{n}.webp',quality=86 if n=='far' else 88,method=4); print(n,os.path.getsize(f'{out}/{n}.webp')//1000,'k')

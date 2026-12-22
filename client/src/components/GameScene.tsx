@@ -96,7 +96,7 @@ export function GameScene() {
         <ComboClick />
         <WebGLErrorBoundary>
           {living ? (
-            <LivingErrorBoundary><Suspense fallback={<EraStage />}><LivingStage /></Suspense></LivingErrorBoundary>
+            <LivingErrorBoundary><Suspense fallback={<EraStage />}><LivingStage key={currentDestination} era={currentDestination} /></Suspense></LivingErrorBoundary>
           ) : ERA_ART[currentDestination] ? <EraStage /> : <AntFarmViewport />}
         </WebGLErrorBoundary>
         <EraDisplay />

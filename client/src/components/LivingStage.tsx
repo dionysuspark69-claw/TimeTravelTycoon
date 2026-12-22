@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { LivingEgypt } from "@/living/engine";
+import { LivingScene } from "@/living/engine";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useLiving } from "@/lib/stores/useLiving";
+import { ERA_ART } from "@/lib/eraArt";
 import { EraStage } from "./EraStage";
 
-/** Egypt as a living 3D place, driven by the game's own trips. The painted scene stands in until it's ready. */
-export default function LivingStage() {
+/** An era as a living 3D place, driven by the game's own trips. The painted scene stands in until it's ready. */
+export default function LivingStage({ era }: { era: string }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
@@ -13,9 +14,9 @@ export default function LivingStage() {
 
   useEffect(() => {
     const el = box.current!, { giveUp } = useLiving.getState();
-    let scene: LivingEgypt;
+    let scene: LivingScene;
     try {
-      scene = new LivingEgypt({ canvas: canvas.current!, onTooSlow: () => giveUp("slow"), onLost: () => giveUp("error") });
+      scene = new LivingScene({ era, canvas: canvas.current!, onTooSlow: () => giveUp("slow"), onLost: () => giveUp("error") });
     } catch (e) {
       console.warn("Living scene unavailable:", e);
       giveUp("error");
@@ -78,7 +79,7 @@ export default function LivingStage() {
       document.removeEventListener("visibilitychange", run);
       scene.dispose();
     };
-  }, []);
+  }, [era]);
 
   return (
     <div ref={box} className="absolute inset-0 overflow-hidden bg-[#d99a5c]" data-living={ready ? "ready" : "loading"}>
@@ -86,7 +87,7 @@ export default function LivingStage() {
       <canvas
         ref={canvas}
         role="img"
-        aria-label="Travellers wait beside a brass time machine at a station in ancient Egypt, with pyramids behind them at sunset"
+        aria-label={`Travellers wait beside a brass time machine. ${ERA_ART[era].alt}`}
         className="absolute inset-0 transition-opacity duration-700"
         style={{ opacity: ready ? 1 : 0 }}
       />
