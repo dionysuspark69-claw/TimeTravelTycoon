@@ -1,7 +1,7 @@
 import json,os,sys,time,threading,urllib.request
 from m import *
 P=[f'{e}{i}' for e in('dino','egypt','cyber') for i in range(4)]
-F='rig.json'; R=json.load(open(F)) if os.path.exists(F) else {}; S=json.load(open('state.json')); L=threading.Lock(); G=threading.Semaphore(6)
+F='rig.json'; R=json.load(open(F)) if os.path.exists(F) else {}; S={**json.load(open('state.json')),**(json.load(open('seer.json')) if os.path.exists('seer.json') else {})}; L=threading.Lock(); G=threading.Semaphore(3)
 def save():
     with L: json.dump(R,open(F,'w'),indent=1)
 def tid(v): return v if isinstance(v,str) else v.get('refine') or v.get('r') or v.get('id')
