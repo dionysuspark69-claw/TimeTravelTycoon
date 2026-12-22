@@ -32,7 +32,7 @@ export function PurchaseCelebration() {
         <div className="text-6xl mb-3">⚡</div>
         <h2 className="text-2xl font-bold text-white mb-2">First Upgrade!</h2>
         <p className="text-gray-300 text-sm">
-          Your time machine just got faster. This is only the beginning.
+          Every trip now pays more. This is only the beginning.
         </p>
       </div>
     </div>

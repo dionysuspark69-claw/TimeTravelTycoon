@@ -1,27 +1,33 @@
 import { useState } from "react";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { useMenu } from "@/lib/stores/useMenu";
+import { usePrestigePerks } from "@/lib/stores/usePrestigePerks";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { Button } from "./ui/button";
-import { Card } from "./ui/card";
 import { Trophy, RefreshCcw, Star } from "lucide-react";
 import { formatChronoValue, getPrestigeRequirements, getPrestigePoints } from "@/lib/utils";
 
 // Persistent prestige surface: a control-cluster button that pulses gold when a
-// prestige is available, opening the full requirements / confirmation dialog.
+// prestige is available, opening the requirements, then a separate confirmation.
 export function PrestigeDialog() {
-  const [open, setOpen] = useState(false);
-  const { totalEarned, timeMachineLevel, timeMachineCount, prestigeLevel, prestigePoints, prestige } = useIdleGame();
+  const { prestigeOpen: open, setPrestigeOpen } = useMenu();
+  const [confirming, setConfirming] = useState(false);
+  const { totalEarned, chronocoins, unlockedDestinations, timeMachineLevel, timeMachineCount, prestigeLevel, prestigePoints, prestige } = useIdleGame();
+  const machinesKept = Math.max(1, 1 + usePrestigePerks((s) => s.getPerkValue("machine_retention")));
 
   const { earnReq: EARN_REQ, levelReq: LEVEL_REQ, countReq: COUNT_REQ } = getPrestigeRequirements(prestigeLevel);
-  const earnPct = Math.min(1, totalEarned / EARN_REQ);
-  const levelPct = Math.min(1, timeMachineLevel / LEVEL_REQ);
-  const countPct = Math.min(1, timeMachineCount / COUNT_REQ);
-  const ready = totalEarned >= EARN_REQ && timeMachineLevel >= LEVEL_REQ && timeMachineCount >= COUNT_REQ;
-  const projectedPoints = getPrestigePoints(totalEarned);
+  const requirements = [
+    { label: `Earn ${formatChronoValue(EARN_REQ)} CC`, now: totalEarned, need: EARN_REQ, val: formatChronoValue(totalEarned) },
+    { label: `Time Machine Lv.${LEVEL_REQ}`, now: timeMachineLevel, need: LEVEL_REQ, val: `Lv.${timeMachineLevel}` },
+    { label: `Own ${COUNT_REQ} Machines`, now: timeMachineCount, need: COUNT_REQ, val: `${timeMachineCount}` },
+  ];
+  const ready = requirements.every((r) => r.now >= r.need);
+  const bonusNow = prestigePoints * 10;
+  const bonusGain = getPrestigePoints(totalEarned) * 10;
 
-  const handlePrestige = () => {
-    prestige();
-    setOpen(false);
+  const setOpen = (next: boolean) => {
+    setConfirming(false);
+    setPrestigeOpen(next);
   };
 
   return (
@@ -30,7 +36,7 @@ export function PrestigeDialog() {
         <Button
           variant="outline"
           size="icon"
-          aria-label="Prestige"
+          aria-label={ready ? "Prestige, ready" : "Prestige"}
           className={`h-9 w-9 backdrop-blur-sm ${
             ready
               ? "bg-yellow-600/90 border-yellow-400 text-white animate-pulse"
@@ -40,55 +46,72 @@ export function PrestigeDialog() {
           <Trophy className="w-3.5 h-3.5" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-gradient-to-br from-gray-900 to-amber-950/60 border-yellow-500/40">
+      <DialogContent className="bg-[#231d17] border-yellow-500/40 text-white">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold text-yellow-300 flex items-center gap-2">
-            <Trophy className="w-5 h-5" /> Prestige
-            {prestigeLevel > 0 && (
-              <span className="ml-auto text-xs text-purple-300 bg-purple-900/40 border border-purple-500/30 px-2 py-0.5 rounded-full">
-                Level {prestigeLevel} · +{prestigePoints * 10}% revenue
-              </span>
-            )}
+          <DialogTitle className="font-display text-xl text-yellow-300 flex items-center gap-2">
+            <Trophy className="w-5 h-5" /> {ready && confirming ? "Start over now?" : "Prestige"}
           </DialogTitle>
+          <DialogDescription className="text-sm text-gray-200 text-left">
+            {!ready
+              ? `Start over in exchange for a permanent income bonus. Meet all three goals to unlock Prestige ${prestigeLevel + 1}.`
+              : confirming
+                ? `You'll give up ${formatChronoValue(chronocoins)} coins, ${timeMachineCount - Math.min(machinesKept, timeMachineCount)} machines and ${unlockedDestinations.length - 1} unlocked eras. This can't be undone.`
+                : `Start over in exchange for a permanent income bonus of +${bonusGain}%.`}
+          </DialogDescription>
         </DialogHeader>
 
         {ready ? (
           <div className="space-y-3">
+            {!confirming && (
+              <div className="text-sm text-gray-200 bg-black/30 rounded-lg p-3 space-y-2">
+                <p className="flex gap-2">
+                  <RefreshCcw className="w-4 h-4 mt-0.5 shrink-0 text-red-400" />
+                  <span><b className="text-white">Starts over:</b> coins, unlocked eras, missions, all core upgrades, queue, boarding, VIP and dispatch levels, and machines (you'll have {machinesKept}).</span>
+                </p>
+                <p className="flex gap-2">
+                  <Star className="w-4 h-4 mt-0.5 shrink-0 text-yellow-400" />
+                  <span><b className="text-white">You keep:</b> your team, artifacts, prestige bonuses and perks, and your scanner, offline and era expertise levels. You also pick a new perk, and can earn achievement rewards again.</span>
+                </p>
+              </div>
+            )}
             <p className="text-sm text-yellow-200">
-              You're ready to prestige! You'll earn{" "}
-              <span className="font-bold text-yellow-400">+{projectedPoints * 10}% revenue</span> permanently.
+              Prestige bonus: +{bonusNow}% now, <b>+{bonusNow + bonusGain}%</b> after. {!confirming && "It grows the more you earn first."}
             </p>
-            <Card className="text-xs text-gray-300 bg-black/30 border-cyan-500/20 p-3 space-y-1">
-              <div className="flex items-center gap-2"><RefreshCcw className="w-3.5 h-3.5 text-red-400" /> You lose: coins, upgrades, machines, destinations</div>
-              <div className="flex items-center gap-2"><Star className="w-3.5 h-3.5 text-yellow-400" /> You keep: prestige bonuses (stack forever)</div>
-            </Card>
-            <Button
-              onClick={handlePrestige}
-              className="w-full bg-gradient-to-r from-yellow-600 to-amber-600 hover:from-yellow-700 hover:to-amber-700 font-bold min-h-[44px]"
-            >
-              <Trophy className="w-4 h-4 mr-2" /> Prestige Now (+{projectedPoints * 10}% revenue)
-            </Button>
+            {confirming ? (
+              <div className="flex gap-2">
+                <Button onClick={() => setConfirming(false)} className="flex-1 min-h-[44px] bg-white/15 hover:bg-white/25 text-white">
+                  Keep playing
+                </Button>
+                <Button
+                  onClick={() => { prestige(); setOpen(false); }}
+                  className="flex-1 min-h-[44px] bg-red-700 hover:bg-red-800 text-white font-bold"
+                >
+                  Yes, start over
+                </Button>
+              </div>
+            ) : (
+              <Button onClick={() => setConfirming(true)} className="w-full min-h-[44px] bg-[#f2c14e] hover:bg-[#ffd36b] text-[#241a08] font-bold">
+                Prestige for +{bonusGain}%
+              </Button>
+            )}
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="text-xs text-gray-400">
-              Complete all 3 requirements to unlock <span className="text-cyan-400 font-semibold">Prestige {prestigeLevel + 1}</span>:
-            </p>
-            {[
-              { label: `Earn ${formatChronoValue(EARN_REQ)} CC`, pct: earnPct, done: totalEarned >= EARN_REQ, val: formatChronoValue(totalEarned) },
-              { label: `Time Machine Lv.${LEVEL_REQ}`, pct: levelPct, done: timeMachineLevel >= LEVEL_REQ, val: `Lv.${timeMachineLevel}` },
-              { label: `Own ${COUNT_REQ} Machines`, pct: countPct, done: timeMachineCount >= COUNT_REQ, val: `${timeMachineCount}` },
-            ].map(r => (
-              <div key={r.label}>
-                <div className="flex justify-between text-xs mb-0.5">
-                  <span className={r.done ? "text-green-400" : "text-gray-400"}>{r.done ? "[+]" : "[ ]"} {r.label}</span>
-                  <span className={r.done ? "text-green-400" : "text-gray-500"}>{r.val}</span>
+            {bonusNow > 0 && <p className="text-sm text-yellow-200">Your bonus so far: +{bonusNow}%</p>}
+            {requirements.map((r) => {
+              const done = r.now >= r.need;
+              return (
+                <div key={r.label}>
+                  <div className={`flex justify-between text-xs mb-0.5 ${done ? "text-green-400" : "text-gray-200"}`}>
+                    <span>{done ? "✓ " : ""}{r.label}</span>
+                    <span>{r.val}</span>
+                  </div>
+                  <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full transition-all ${done ? "bg-green-500" : "bg-[#f2c14e]"}`} style={{ width: `${Math.min(1, r.now / r.need) * 100}%` }} />
+                  </div>
                 </div>
-                <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
-                  <div className={`h-full rounded-full transition-all ${r.done ? "bg-green-500" : "bg-cyan-500"}`} style={{ width: `${r.pct * 100}%` }} />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </DialogContent>

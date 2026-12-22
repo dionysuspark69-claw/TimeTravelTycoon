@@ -50,8 +50,8 @@ export function PrestigePerkChoiceModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80">
-      <div className="bg-gray-900 border-2 border-yellow-500/60 rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="Choose a prestige perk" className="fixed inset-0 z-[60] flex overflow-y-auto p-4 bg-black/80">
+      <div className="bg-gray-900 border-2 border-yellow-500/60 rounded-xl p-6 max-w-md w-full m-auto shadow-2xl">
         <div className="text-center mb-4">
           <div className="text-3xl mb-1">🏆</div>
           <h2 className="text-yellow-400 font-bold text-xl">Prestige Bonus!</h2>

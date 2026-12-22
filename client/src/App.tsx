@@ -173,6 +173,7 @@ function App() {
         </div>
 
         <div className="game-menu flex flex-col min-h-0">
+          <OnboardingTutorial />
           <NextGoalWidget />
           <UpgradePanel />
         </div>
@@ -182,7 +183,6 @@ function App() {
         <AchievementChecker />
         <PurchaseCelebration />
         <FloatingTextManager />
-        <OnboardingTutorial />
         <PrestigePerkChoiceModal />
         <ManagerPerkChoiceModal />
         <GameLoop />

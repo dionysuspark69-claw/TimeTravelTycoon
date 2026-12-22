@@ -30,7 +30,7 @@ export function AchievementNotification({ achievement, onClose }: AchievementNot
 
   return (
     <div
-      className={`fixed right-3 z-50 transition-all duration-250 ${
+      className={`fixed right-3 sideways:right-[calc(48%+0.5rem)] pointer-events-none z-50 transition-all duration-250 ${
         visible ? "translate-x-0 opacity-100" : "translate-x-full opacity-0"
       }`}
       style={{ top: "72px" }}

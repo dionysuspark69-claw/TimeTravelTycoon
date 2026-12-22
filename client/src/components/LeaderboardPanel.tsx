@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/stores/useAuth";
 import { formatChronoValue } from "@/lib/utils";
 import { Trophy, Zap, Users, Star, Rocket, Globe, RefreshCw } from "lucide-react";
@@ -81,22 +81,29 @@ export function LeaderboardPanel() {
   const [myEntry, setMyEntry] = useState<LeaderboardEntry | null>(null);
   const [myRanks, setMyRanks] = useState<Record<string, number | null>>({});
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const fetchLeaderboard = async (category: string) => {
+    // Only the newest request may change the list, however late an older one answers.
+    const request = ++latest.current;
     setLoading(true);
+    setFailed(false);
     try {
       const res = await fetch(`/api/leaderboard/${category}`, { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setEntries(data.entries || []);
-        setMyEntry(data.myEntry || null);
-        setLastUpdated(new Date());
-      }
+      if (!res.ok) throw new Error(`status ${res.status}`);
+      const data = await res.json();
+      if (request !== latest.current) return;
+      setEntries(data.entries || []);
+      setMyEntry(data.myEntry || null);
+      setLastUpdated(new Date());
     } catch (e) {
+      if (request !== latest.current) return;
       console.error("Leaderboard fetch failed", e);
+      setFailed(true);
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
 
@@ -180,7 +187,8 @@ export function LeaderboardPanel() {
           <button
             onClick={() => fetchLeaderboard(activeCategory)}
             disabled={loading}
-            className="text-gray-300 hover:text-gray-300 transition-colors"
+            aria-label="Refresh leaderboard"
+            className="p-3 -m-2 text-gray-300 hover:text-white transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -189,6 +197,13 @@ export function LeaderboardPanel() {
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <RefreshCw className="w-5 h-5 animate-spin text-amber-200" />
+          </div>
+        ) : failed ? (
+          <div role="alert" className="text-center py-6 px-4 text-gray-200 text-sm">
+            <p>The leaderboard didn't load. Your progress is safe.</p>
+            <button onClick={() => fetchLeaderboard(activeCategory)} className="mt-3 px-4 min-h-[44px] rounded-md bg-[#f2c14e] text-[#241a08] font-bold">
+              Try again
+            </button>
           </div>
         ) : entries.length === 0 ? (
           <div className="text-center py-8 text-gray-300 text-sm">
@@ -241,7 +256,7 @@ export function LeaderboardPanel() {
         )}
       </div>
 
-      {lastUpdated && (
+      {lastUpdated && !failed && (
         <p className="text-xs text-gray-400 text-right">
           Updated {lastUpdated.toLocaleTimeString()}
         </p>

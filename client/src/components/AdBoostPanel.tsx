@@ -1,8 +1,8 @@
 import { useAdBoosts, AdBoostType } from "@/lib/stores/useAdBoosts";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
-import { Tv, Zap, CheckCircle2, ExternalLink } from "lucide-react";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Zap, ExternalLink } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 
 const AD_CLIENT = "ca-pub-7190597981311614";
 
@@ -65,202 +65,57 @@ function DisplayAd({ slotId }: { slotId: string }) {
   );
 }
 
-export function AdBoostPanel() {
-  const {
-    isWatchingAd,
-    watchingAdType,
-    adWatchStartedAt,
-    startWatchingAd,
-    completeAdWatch,
-    cancelAdWatch,
-    activeBoosts,
-    cooldowns,
-  } = useAdBoosts();
+const BOOSTS: { type: AdBoostType; icon: string; label: string; description: string }[] = [
+  { type: "revenue", icon: "💰", label: "2x Revenue", description: "Trips pay double for 5 minutes" },
+  { type: "customers", icon: "👥", label: "2x Customers", description: "Twice as many people arrive for 5 minutes" },
+  { type: "speed", icon: "⚡", label: "1.5x Speed", description: "Faster trips for 5 minutes" },
+];
 
+const formatTime = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+};
+
+export function AdBoostPanel() {
+  const activeBoosts = useAdBoosts((s) => s.activeBoosts);
+  const startBoost = useAdBoosts((s) => s.startBoost);
   const [, setTick] = useState(0);
-  const [adShowing, setAdShowing] = useState<AdBoostType | null>(null);
 
   useEffect(() => {
+    if (activeBoosts.length === 0) return;
     const interval = setInterval(() => setTick((t) => t + 1), 500);
     return () => clearInterval(interval);
-  }, []);
-
-  // Auto-complete simulated ad after 5 seconds
-  useEffect(() => {
-    if (isWatchingAd && adWatchStartedAt) {
-      const elapsed = Date.now() - adWatchStartedAt;
-      if (elapsed >= 5000) {
-        completeAdWatch();
-        setAdShowing(null);
-      }
-    }
-  }, [isWatchingAd, adWatchStartedAt, completeAdWatch]);
-
-  const handleWatchAd = useCallback(
-    (type: AdBoostType) => {
-      startWatchingAd(type);
-      setAdShowing(type);
-    },
-    [startWatchingAd]
-  );
-
-  const handleCancel = useCallback(() => {
-    cancelAdWatch();
-    setAdShowing(null);
-  }, [cancelAdWatch]);
-
-  const formatTime = (ms: number) => {
-    const seconds = Math.ceil(ms / 1000);
-    if (seconds < 60) return `${seconds}s`;
-    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-  };
-
-  const getAdWatchProgress = () => {
-    if (!isWatchingAd || !adWatchStartedAt) return 0;
-    return Math.min(100, ((Date.now() - adWatchStartedAt) / 5000) * 100);
-  };
-
-  const renderAdBoostButton = (
-    type: AdBoostType,
-    icon: string,
-    label: string,
-    description: string
-  ) => {
-    const now = Date.now();
-    const activeBoost = activeBoosts.find((b) => b.type === type);
-    const cooldownData = cooldowns.find((c) => c.type === type);
-    const available =
-      !activeBoost && (!cooldownData || cooldownData.availableAt < now);
-    const cooldownRemaining =
-      cooldownData && cooldownData.availableAt > now
-        ? cooldownData.availableAt - now
-        : 0;
-    const isCurrentlyWatching = isWatchingAd && watchingAdType === type;
-
-    return (
-      <Card
-        key={type}
-        className={`p-4 ${
-          activeBoost
-            ? "bg-gradient-to-r from-purple-900/40 to-pink-900/40 border-purple-500/70"
-            : available
-            ? "bg-[var(--era-card)] border-white/10 hover:border-cyan-500/60"
-            : "bg-gray-900/30 border-gray-700/30"
-        }`}
-      >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="text-2xl">{icon}</div>
-              <div>
-                <h4 className="text-white font-semibold text-sm">{label}</h4>
-                <p className="text-gray-400 text-xs">{description}</p>
-              </div>
-            </div>
-            {activeBoost && <CheckCircle2 className="w-5 h-5 text-green-400" />}
-          </div>
-
-          {activeBoost && (
-            <div className="bg-purple-900/30 rounded p-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-purple-300">Active Boost</span>
-                <span className="text-white font-semibold">
-                  {formatTime(activeBoost.endsAt - now)}
-                </span>
-              </div>
-              <div className="mt-1 bg-gray-800 rounded-full h-1.5 overflow-hidden">
-                <div
-                  className="bg-gradient-to-r from-purple-500 to-pink-500 h-full transition-all"
-                  style={{
-                    width: `${((activeBoost.endsAt - now) / activeBoost.duration) * 100}%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {isCurrentlyWatching && (
-            <div className="space-y-2">
-              {/* Display ad shown while "watching" */}
-              <div className="bg-black/40 rounded-lg p-2 border border-white/10">
-                <div className="text-xs text-gray-300 text-center mb-1">Advertisement</div>
-                <DisplayAd slotId="auto" />
-              </div>
-              <div className="bg-cyan-900/30 rounded p-2">
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="text-amber-100">Ad playing...</span>
-                  <span className="text-white font-semibold">
-                    {formatTime(
-                      Math.max(0, 5000 - (Date.now() - (adWatchStartedAt || 0)))
-                    )}
-                  </span>
-                </div>
-                <div className="bg-gray-800 rounded-full h-2 overflow-hidden">
-                  <div
-                    className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full transition-all"
-                    style={{ width: `${getAdWatchProgress()}%` }}
-                  />
-                </div>
-              </div>
-              <Button
-                onClick={handleCancel}
-                variant="outline"
-                className="w-full min-h-[44px]"
-                size="sm"
-              >
-                Cancel
-              </Button>
-            </div>
-          )}
-
-          {!activeBoost && !isCurrentlyWatching && (
-            <Button
-              onClick={() => handleWatchAd(type)}
-              disabled={!available || isWatchingAd}
-              className={`w-full min-h-[44px] ${
-                available && !isWatchingAd
-                  ? "bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700"
-                  : "bg-gray-700"
-              }`}
-              size="sm"
-            >
-              <Tv className="w-4 h-4 mr-2" />
-              {available
-                ? "Watch Ad for Boost"
-                : `Cooldown: ${formatTime(cooldownRemaining)}`}
-            </Button>
-          )}
-        </div>
-      </Card>
-    );
-  };
+  }, [activeBoosts]);
 
   return (
-    <div className="space-y-3 mt-4">
-      <div className="flex items-center gap-2 mb-3">
-        <Tv className="w-5 h-5 text-amber-200" />
-        <h3 className="text-white font-semibold text-lg">Ad Boosts</h3>
+    <div className="space-y-2 mt-4">
+      <h3 className="text-white font-display text-lg flex items-center gap-2">
+        <Zap className="w-5 h-5 text-amber-200" /> Free Boosts
+      </h3>
+      <p className="text-gray-300 text-sm">Start any of these whenever you like. When one ends, you can start it again.</p>
+
+      <div className="grid gap-2 lg:grid-cols-3">
+        {BOOSTS.map(({ type, icon, label, description }) => {
+          const left = (activeBoosts.find((b) => b.type === type)?.endsAt ?? 0) - Date.now();
+          const active = left > 0;
+          return (
+            <Card key={type} className="bg-[var(--era-card)] border-white/10 p-3 flex items-center gap-3">
+              <div className="text-2xl">{icon}</div>
+              <div className="flex-1 min-w-0">
+                <div className="text-white font-display text-base">{label}</div>
+                <div className="text-gray-300 text-sm">{description}</div>
+              </div>
+              <Button onClick={() => startBoost(type)} disabled={active} size="sm" aria-label={active ? `${label} is on` : `Start ${label}`} className="buy-button shrink-0 tabular-nums">
+                {active ? formatTime(left) : "Start"}
+              </Button>
+            </Card>
+          );
+        })}
       </div>
 
-      <div className="bg-cyan-900/20 border border-white/10 rounded-lg p-3 mb-3">
-        <div className="flex items-start gap-2">
-          <Zap className="w-4 h-4 text-amber-200 mt-0.5 flex-shrink-0" />
-          <p className="text-cyan-200 text-xs">
-            Watch a short ad to get a temporary boost. Each boost type has a 5-minute cooldown.
-          </p>
-        </div>
-      </div>
-
-      {/* Persistent display ad at top of panel */}
       <div className="bg-black/30 rounded-lg p-2 border border-white/5">
         <div className="text-xs text-gray-400 text-center mb-1">Advertisement</div>
         <DisplayAd slotId="auto" />
-      </div>
-
-      <div className="space-y-2">
-        {renderAdBoostButton("revenue", "💰", "2x Revenue", "Double your ChronoCoin earnings for 5 minutes")}
-        {renderAdBoostButton("customers", "👥", "2x Customers", "Attract twice as many customers for 5 minutes")}
-        {renderAdBoostButton("speed", "⚡", "1.5x Speed", "Faster trips for 5 minutes")}
       </div>
 
       {/* Link to about page for SEO/AdSense content signal */}
