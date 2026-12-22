@@ -18,6 +18,7 @@ import { useIdleGame } from "./lib/stores/useIdleGame";
 import { toast } from "sonner";
 import { Toaster } from "./components/ui/sonner";
 import { useAuth } from "./lib/stores/useAuth";
+import { useLivingScene } from "./lib/stores/useLiving";
 import { useSaveState } from "./lib/stores/useSaveState";
 import { useGameSave, hasLocalSave } from "./lib/hooks/useGameSave";
 import { useActiveTab } from "./lib/hooks/useActiveTab";
@@ -82,6 +83,8 @@ function App() {
   const isActiveTab = useActiveTab();
   const era = useIdleGame((s) => s.currentDestination);
   const theme = ERA_ART[era] ?? DEFAULT_THEME;
+
+  const living = useLivingScene();
 
   useGameSave(isActiveTab);
 
@@ -162,14 +165,14 @@ function App() {
   return (
     <ErrorBoundary>
       <div
-        className="game-shell w-full flex flex-col overflow-hidden transition-colors duration-300"
-        style={{ "--era-deep": theme.deep, "--era-card": theme.card, backgroundColor: theme.deep } as CSSProperties}
+        className={`game-shell ${living ? "living" : ""} w-full flex flex-col overflow-hidden transition-colors duration-300`}
+        style={(living ? {} : { "--era-deep": theme.deep, "--era-card": theme.card, backgroundColor: theme.deep }) as CSSProperties}
       >
         <div className="game-scene relative">
           <GameScene />
           <GameUI />
           <ActiveEventsDisplay />
-          <NewsTicker />
+          {!living && <NewsTicker />}
         </div>
 
         <div className="game-menu flex flex-col min-h-0">
