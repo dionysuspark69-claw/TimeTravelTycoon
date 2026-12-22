@@ -12,3 +12,7 @@ if (!process.env.DATABASE_URL) {
 neonConfig.fetchConnectionCache = true;
 const sql = neon(process.env.DATABASE_URL || "postgres://invalid/invalid");
 export const db = drizzle(sql, { schema });
+
+// For libraries that bring their own SQL. Same HTTP connection as above.
+export const rawQuery = (text: string, params: unknown[]): Promise<{ rows: any[] }> =>
+  sql(text, params as any[], { fullResults: true });

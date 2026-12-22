@@ -2,17 +2,12 @@
 //  - server/index.ts (non-Vercel local/Render deploy: app.listen)
 //  - api/server.ts (Vercel serverless function: re-exports this app)
 
-// CRITICAL: bootstrap-db must run first to configure the WebSocket constructor
-// that @neondatabase/serverless uses to talk to Neon.
-import "./bootstrap-db";
-
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
-import connectPgSimple from "connect-pg-simple";
-import { Pool, neonConfig } from "@neondatabase/serverless";
 import createMemoryStore from "memorystore";
 import helmet from "helmet";
 import passport from "./passport-config";
+import { createSessionStore } from "./session-store";
 import { registerRoutes } from "./routes";
 
 if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
@@ -42,20 +37,10 @@ export async function buildApp() {
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: false, limit: "10mb" }));
 
-  console.log("✓ neonConfig.webSocketConstructor type:", typeof neonConfig.webSocketConstructor);
-  console.log("✓ globalThis.WebSocket type:", typeof globalThis.WebSocket);
-
   const MemoryStore = createMemoryStore(session);
-  let sessionStore: session.Store = new MemoryStore({ checkPeriod: 86400000 });
-  if (process.env.DATABASE_URL) {
-    const PgSession = connectPgSimple(session);
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-    sessionStore = new PgSession({
-      pool,
-      tableName: "session",
-      createTableIfMissing: true,
-    });
-  }
+  const sessionStore = process.env.DATABASE_URL
+    ? createSessionStore()
+    : new MemoryStore({ checkPeriod: 86400000 });
 
   app.use(
     session({

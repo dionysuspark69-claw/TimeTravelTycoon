@@ -5,9 +5,14 @@ import { drizzle } from "drizzle-orm/pg-proxy";
 import type { Server } from "http";
 
 // Runs the real Express app against an in-memory Postgres.
-const h = vi.hoisted(() => ({ db: null as any, delay: 0 }));
-vi.mock("../db", () => ({ get db() { return h.db; } }));
-vi.mock("../bootstrap-db", () => ({}));
+const h = vi.hoisted(() => ({ db: null as any, delay: 0, sessionsDown: false }));
+vi.mock("../db", () => ({
+  get db() { return h.db; },
+  rawQuery: async (text: string, params: any[]) => {
+    if (h.sessionsDown) throw new Error("connection lost");
+    return pg.query(text, params);
+  },
+}));
 
 let base = "";
 let pg: PGlite;
@@ -18,7 +23,7 @@ const HTTPS = { "X-Forwarded-Proto": "https" };
 beforeAll(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.stubEnv("DATABASE_URL", "");
+  vi.stubEnv("DATABASE_URL", "postgres://mocked"); // selects the database session store
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("SESSION_SECRET", "test");
   vi.stubEnv("GOOGLE_CLIENT_ID", "id");
@@ -80,6 +85,26 @@ const board = async (category = "totalEarned") => {
   const response = await fetch(`${base}/api/leaderboard/${category}`);
   return { status: response.status, entries: (await response.json()).entries as any[] };
 };
+
+describe("sessions", () => {
+  it("recovers as soon as the database does, and keeps players signed in", async () => {
+    // First, so this also covers losing the connection before the table exists.
+    h.sessionsDown = true;
+    expect((await login("early")).status).toBe(500);
+    h.sessionsDown = false;
+
+    const p = await login("session");
+    expect(p.status).toBe(200);
+    expect((await pg.query("select 1 from session where sess->'passport'->>'user' = $1", [String(p.user.id)])).rows).toHaveLength(1);
+    h.sessionsDown = true;
+    expect((await p.get("/api/auth/user")).status).toBe(500);
+    h.sessionsDown = false;
+    expect((await p.get("/api/auth/user")).status).toBe(200);
+
+    expect((await p.post("/api/auth/logout")).status).toBe(200);
+    expect((await p.get("/api/auth/user")).status).toBe(401);
+  });
+});
 
 describe("saving", () => {
   it("round-trips game and profile together and never exposes bookkeeping", async () => {
