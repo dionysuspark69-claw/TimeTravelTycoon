@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useChronoMeter } from "@/lib/stores/useChronoMeter";
+import { useLivingScene } from "@/lib/stores/useLiving";
 import { formatChronoValue } from "@/lib/utils";
 
 const DRAIN_RATE_MS = 100;
@@ -77,6 +78,7 @@ export function ComboClick() {
     setTimeout(() => setFloaters(f => f.filter(fl => fl.id !== fid)), 900);
   }, [setBarPct, dismissHint]);
 
+  const living = useLivingScene();
   const colors = getBarColor(bar);
   const isEmpty = bar === 0;
 
@@ -126,7 +128,14 @@ export function ComboClick() {
       </div>{/* end click zone */}
 
       {/* Chrono Meter bar -- outside click zone, always visible, pointer-events-none */}
-      <div className="absolute bottom-2 md:bottom-8 left-3 right-3 z-20">
+      {living ? (
+        <div className="living-glass absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 rounded-full px-3.5 h-8 text-xs whitespace-nowrap">
+          <span className="font-semibold">{bar > 60 ? "+50% income" : bar > 30 ? "+20% income" : "Tap to boost"}</span>
+          <span className="block w-16 h-1 rounded-full bg-white/25 overflow-hidden" role="meter" aria-label="Chrono meter" aria-valuenow={bar} aria-valuemin={0} aria-valuemax={100}>
+            <span className="block h-full rounded-full bg-[#ffc65e]" style={{ width: `${bar}%` }} />
+          </span>
+        </div>
+      ) : <div className="absolute bottom-2 md:bottom-8 left-3 right-3 z-20">
         <div className="flex items-center gap-2 mb-1">
           <span className={`text-xs font-bold [text-shadow:0_1px_3px_#000] ${colors.label}`}>⚡ CHRONO METER</span>
           <span className={`text-xs font-bold ml-auto [text-shadow:0_1px_3px_#000] ${colors.label}`}>{bar}%</span>
@@ -149,7 +158,7 @@ export function ComboClick() {
           <span className="text-gray-100 text-xs [text-shadow:0_1px_3px_#000]">passive boost: {bar > 60 ? "+50%" : bar > 30 ? "+20%" : "none"}</span>
           <span className="text-gray-100 text-xs [text-shadow:0_1px_3px_#000]">tap to recharge</span>
         </div>
-      </div>
+      </div>}
 
     </div>
   );

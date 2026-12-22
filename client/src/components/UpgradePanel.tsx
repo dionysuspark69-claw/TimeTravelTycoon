@@ -10,6 +10,7 @@ import { MissionsPanel } from "./MissionsPanel";
 import { CollectionsPanel } from "./CollectionsPanel";
 import { AdBoostPanel } from "./AdBoostPanel";
 import { useCoachStep } from "./OnboardingTutorial";
+import { useLivingScene } from "@/lib/stores/useLiving";
 import { useMenu } from "@/lib/stores/useMenu";
 import { LeaderboardPanel } from "./LeaderboardPanel";
 import { DailyRewardCard } from "./DailyRewardCard";
@@ -20,7 +21,7 @@ import { Coin } from "./Coin";
 import { ERA_ART } from "@/lib/eraArt";
 import { nextStationStep, type StationUpgrade } from "@/lib/station";
 import { EraPicker } from "./EraPicker";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { formatChronoValue } from "@/lib/utils";
 import { UPGRADE_COSTS, VIP_PAY } from "@/lib/balance";
 import { getBoardingMs, getMaxQueue, getVipRate } from "@/lib/tripParams";
@@ -200,9 +201,11 @@ const BestBadge = () => (
 /** Tells the player what the next levels will add to the scene. */
 function StationHint({ upgrade, level }: { upgrade: StationUpgrade; level: number }) {
   const painted = useIdleGame((s) => s.currentDestination in ERA_ART);
+  const living = useLivingScene();
   const next = nextStationStep(upgrade, level);
-  if (!painted || !next) return null;
-  return <div className="text-xs text-amber-100 mt-1">Adds {next.name} at {upgrade === "machines" ? `${next.at} machines` : `level ${next.at}`}</div>;
+  // The living station is already complete; only the second machine is still to come.
+  if (!painted || !next || (living && next.at !== 2)) return null;
+  return <div className="text-xs text-amber-100 mt-1">Adds {living ? "a machine at Gate 2" : next.name} at {upgrade === "machines" ? `${next.at} machines` : `level ${next.at}`}</div>;
 }
 
 export function UpgradePanel() {
@@ -211,6 +214,9 @@ export function UpgradePanel() {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const { tab, setTab } = useMenu();
+  // Over a living scene the tabs always stay in reach; tapping the open one closes it.
+  const living = useLivingScene();
+  const tabBefore = useRef<string | null>(null);
   const coach = useCoachStep();
 
   const economy = useEconomyEngine();
@@ -314,10 +320,11 @@ export function UpgradePanel() {
   const canAffordBuyTimeMachine = chronocoins >= buyTimeMachineCost && buyTimeMachineEffectiveMultiplier > 0;
   
   return (
-    <div className={`w-full bg-[var(--era-deep)] flex flex-col min-h-0 ${isExpanded ? "flex-1" : ""}`} style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="flex items-center gap-2 p-2">
-        <EraPicker />
-        <Button
+    <div className={`w-full bg-[var(--era-deep)] flex flex-col min-h-0 ${isExpanded ? "flex-1" : ""}`} style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+      {/* A living scene gets the room instead; there, eras are one tap away under Travel. */}
+      <div className={living && tab !== "destinations" ? "h-1" : "flex items-center gap-2 p-2"}>
+        {(!living || (isExpanded && tab === "destinations")) && <EraPicker />}
+        {!living && <Button
           onClick={() => setIsExpanded(!isExpanded)}
           variant="ghost"
           size="sm"
@@ -334,13 +341,20 @@ export function UpgradePanel() {
               Show
             </>
           )}
-        </Button>
+        </Button>}
       </div>
       
-      {isExpanded && (
-        <div className="px-2 pb-2 flex-1 min-h-0">
+      {(isExpanded || living) && (
+        <div className={`px-2 pb-2 flex-1 min-h-0 ${isExpanded ? "" : "menu-closed"}`}>
           <Tabs value={tab} onValueChange={setTab} className="w-full h-full flex flex-col">
-        <TabsList className="grid w-full grid-cols-6 bg-black/30 shrink-0 phone:order-last phone:mt-2">
+        <TabsList
+          className="dock grid w-full grid-cols-6 bg-black/30 shrink-0 phone:order-last phone:mt-2"
+          onPointerDownCapture={() => { tabBefore.current = tab; }}
+          onClick={(e) => {
+            const name = (e.target as HTMLElement).closest("[role=tab]");
+            if (living && name) setIsExpanded(!(isExpanded && tabBefore.current === useMenu.getState().tab));
+          }}
+        >
           <TabsTrigger value="upgrades" className="flex flex-col sm:flex-row items-center gap-0.5 sm:gap-2 text-[11px] sm:text-sm px-1 sm:px-3 min-h-[48px] data-[state=active]:bg-white/15">
             <Settings className="w-4 h-4" />
             <span>Upgrades</span>
@@ -376,7 +390,7 @@ export function UpgradePanel() {
         <TabsContent value="upgrades" className="space-y-2 mt-2 max-h-[45vh] phone:max-h-none phone:flex-1 phone:min-h-0 phone:mt-0 overflow-y-auto overscroll-contain pr-2 pb-4">
           <div className="lg:flex lg:items-center lg:justify-between lg:gap-4">
           {/* Compact Decision Header */}
-          <Card className="bg-[var(--era-card)] border-white/10 px-3 py-2 mb-1">
+          <Card className={`bg-[var(--era-card)] border-white/10 px-3 py-2 mb-1 ${living ? "phone:hidden" : ""}`}>
             <div className="flex items-center gap-1.5 mb-0.5">
               <span className="text-white font-bold text-xs">Recommended:</span>
               <span className="text-white text-xs">{economy.recommendation}</span>

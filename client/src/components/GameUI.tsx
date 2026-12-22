@@ -6,6 +6,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { PrestigeDialog } from "./PrestigeDialog";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { useAdBoosts } from "@/lib/stores/useAdBoosts";
+import { useLivingScene } from "@/lib/stores/useLiving";
 import { useAuth } from "@/lib/stores/useAuth";
 import { Coin } from "./Coin";
 import { useState, useEffect } from "react";
@@ -27,6 +28,7 @@ export function GameUI() {
   const isMobile = useIsMobile();
   const { activeBoosts } = useAdBoosts();
   const { isAuthenticated, user, loginWithGoogle } = useAuth();
+  const living = useLivingScene();
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export function GameUI() {
   return (
     <>
       {/* Fixed settings - always on top right */}
-      <div className="fixed top-2 right-2 sideways:right-[calc(48%+0.5rem)] z-50 pointer-events-auto flex gap-1" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="fixed top-2 right-2 sideways:right-[calc(48%+0.5rem)] z-50 pointer-events-auto flex gap-1 hud-controls" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
         <PrestigeDialog />
         {!isMobile && (
           <Button onClick={toggleMute} variant="outline" size="icon" className="hud-badge border-0 h-9 w-9">
@@ -68,7 +70,7 @@ export function GameUI() {
       </div>
 
       {/* Coin badge */}
-      <div className="absolute top-2 left-2 md:top-3 md:left-3 z-20 pointer-events-none max-w-[calc(100%-8.5rem)] sideways:max-w-none" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+      <div className="absolute top-2 left-2 md:top-3 md:left-3 z-20 pointer-events-none max-w-[calc(100%-8.5rem)] sideways:max-w-none" style={{ marginTop: 'env(safe-area-inset-top, 0px)' }}>
         <div className="hud-badge pointer-events-auto px-3 py-2">
           <div className="flex items-center gap-2 whitespace-nowrap">
             <Coin className="w-6 h-6 md:w-8 md:h-8" />
@@ -83,12 +85,12 @@ export function GameUI() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 mt-1 text-xs text-gray-200">
-            <span>Waiting <b className="text-white">{Math.floor(waitingCustomers)}</b></span>
-            <span>On trip <b className="text-white">{processingCustomers}</b></span>
-            <span className="hidden sm:inline">Served <b className="text-white">{formatChronoValue(totalCustomersServed)}</b></span>
+            {!living && <span>Waiting <b className="text-white">{Math.floor(waitingCustomers)}</b></span>}
+            {!living && <span>On trip <b className="text-white">{processingCustomers}</b></span>}
+            <span className={living ? "hidden" : "hidden sm:inline"}>Served <b className="text-white">{formatChronoValue(totalCustomersServed)}</b></span>
             {boostTimer && <span className="text-[#ffe08a]">Boost {formatTime(boostTimer)}</span>}
             {/* Signed-in-as: shows the active account, or prompts sign-in as a guest. */}
-            {isAuthenticated ? (
+            {isAuthenticated ? !living && (
               <span className="flex items-center gap-1" title={`Signed in as ${user?.username}`}>
                 <UserIcon className="w-3 h-3" />
                 <span className="max-w-[90px] truncate">{user?.username}</span>

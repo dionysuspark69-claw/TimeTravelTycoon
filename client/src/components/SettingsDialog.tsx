@@ -5,6 +5,7 @@ import { Settings, Volume2, VolumeX, BarChart3, Trophy, Save, Cloud, CloudOff, U
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useManagers, MANAGER_TYPES } from "@/lib/stores/useManagers";
 import { useArtifacts } from "@/lib/stores/useArtifacts";
+import { retryLiving, useLiving } from "@/lib/stores/useLiving";
 import { useMissions } from "@/lib/stores/useMissions";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useAuth } from "@/lib/stores/useAuth";
@@ -33,7 +34,8 @@ export function SettingsDialog() {
   const { isMuted, toggleMute } = useAudio();
   const { isAuthenticated, user, loginWithGoogle, logout } = useAuth();
   const { saveGame, isSaving, lastSaved } = useSaveState();
-  const { use2DMode, toggle2DMode } = useSettings();
+  const { use2DMode, toggle2DMode, livingScenes, setLivingScenes } = useSettings();
+  const livingOn = useLiving((l) => l.able) && livingScenes;
   
   const handleManualSave = async () => {
     if (!isAuthenticated) {
@@ -131,6 +133,21 @@ export function SettingsDialog() {
                 >
                   <Monitor className="w-5 h-5 mr-2" />
                   {use2DMode ? "2D On" : "3D On"}
+                </Button>
+              </div>
+              <div className="flex items-center justify-between mt-4 gap-3">
+                <div>
+                  <div className="text-white font-semibold">Living scenes</div>
+                  <div className="text-gray-300 text-sm">Egypt moves in 3D. Turn off to save battery.</div>
+                </div>
+                <Button
+                  onClick={() => { const on = !livingOn; if (on) retryLiving(); setLivingScenes(on); }}
+                  aria-pressed={livingOn}
+                  variant="outline"
+                  size="lg"
+                  className={`min-h-[44px] border-cyan-500/30 ${livingOn ? "bg-cyan-700 hover:bg-cyan-600 text-white" : "bg-gray-700 hover:bg-gray-600"}`}
+                >
+                  {livingOn ? "On" : "Off"}
                 </Button>
               </div>
             </Card>

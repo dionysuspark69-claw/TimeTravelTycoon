@@ -9,8 +9,10 @@ import { Component, ErrorInfo, ReactNode, Suspense, lazy } from "react";
 import { useIdleGame } from "@/lib/stores/useIdleGame";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { useSettings } from "@/lib/stores/useSettings";
+import { useLiving, useLivingScene } from "@/lib/stores/useLiving";
 
 // three.js path lives in its own chunk; only fetched when 2D mode is off.
+const LivingStage = lazy(() => import("./LivingStage"));
 const Scene3D = lazy(() => import("./Scene3D"));
 
 interface ErrorBoundaryProps {
@@ -47,6 +49,14 @@ class WebGLErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 }
 
+// If the living scene breaks, the painted one takes its place.
+class LivingErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+  static getDerivedStateFromError(): ErrorBoundaryState { return { hasError: true }; }
+  componentDidCatch() { useLiving.getState().giveUp("error"); }
+  render() { return this.state.hasError ? <EraStage /> : this.props.children; }
+}
+
 const ERA_BG_COLORS: Record<string, string> = {
   dinosaur:    "#0d2b1a",
   egypt:       "#2b1e0a",
@@ -77,6 +87,7 @@ export function GameScene() {
   const isMobile = useIsMobile();
   const currentDestination = useIdleGame(s => s.currentDestination);
   const use2DMode = useSettings(s => s.use2DMode);
+  const living = useLivingScene();
 
   // Eras without a painted scene use the cross-section world; Three.js only when 2D mode is off
   if (use2DMode) {
@@ -84,7 +95,9 @@ export function GameScene() {
       <div className="w-full h-full relative overflow-hidden flex items-center justify-center">
         <ComboClick />
         <WebGLErrorBoundary>
-          {ERA_ART[currentDestination] ? <EraStage /> : <AntFarmViewport />}
+          {living ? (
+            <LivingErrorBoundary><Suspense fallback={<EraStage />}><LivingStage /></Suspense></LivingErrorBoundary>
+          ) : ERA_ART[currentDestination] ? <EraStage /> : <AntFarmViewport />}
         </WebGLErrorBoundary>
         <EraDisplay />
         <TemporalAnomaly />
