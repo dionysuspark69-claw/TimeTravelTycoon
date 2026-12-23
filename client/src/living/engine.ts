@@ -7,6 +7,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { Moves, Person, type MoveIndex } from "./person";
 import { Actor, Cast, mix, smooth } from "./cast";
+import type { Air } from "./air";
 import { ERAS, PICTURE, type Creature, type LivingEra } from "./eras";
 import { FlyingBits, Glare, makePuff, makeSoft } from "./particles";
 import { GRADE, HAZE, PLAIN_VERTEX, RAYS, SKY, layerFragment } from "./shaders";
@@ -65,8 +66,9 @@ export class LivingScene {
   private shock!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private beam!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private birds: THREE.Mesh[] = [];
-  private bits = {} as { smoke?: FlyingBits; water?: FlyingBits; motes: FlyingBits; dust: FlyingBits; sparks: FlyingBits; steam: FlyingBits; lights: Glare };
-  private creatures: { group: THREE.Group; spec: Creature; middle: { value: THREE.Vector3 }; front: { value: THREE.Vector3 } }[] = [];
+  private bits = {} as { motes: FlyingBits; dust: FlyingBits; sparks: FlyingBits; steam: FlyingBits; lights: Glare };
+  private air: { bits: FlyingBits; place: Air["place"] }[] = [];
+  private creatures: { group: THREE.Group; spec: Creature; middle: { value: THREE.Vector3 }; front: { value: THREE.Vector3 }; index: number }[] = [];
   private cast!: Cast;
   private actors: Actor[] = [];
 
@@ -122,7 +124,7 @@ export class LivingScene {
       fetch(url("shared/moves.bin")).then((r) => { if (!r.ok) throw new Error("moves"); return r.arrayBuffer(); }).then((b) => new Moves(index as unknown as MoveIndex, b)),
       loader.loadAsync(url("shared/machine.glb")),
       Promise.all(era.layers.map((l) => picture(`${folder}/${l.file}`))),
-      Promise.all(era.creatures.map((c) => loader.loadAsync(url(`${folder}/${c.file}.glb`)))),
+      Promise.all(era.creatures.map((c) => loader.loadAsync(url(`${c.shared ? "shared" : folder}/${c.file}.glb`)))),
       Promise.all(era.people.map((p) => loader.loadAsync(url(`people/${p.model}.glb`)))),
     ]);
     if (this.disposed) return;
@@ -195,12 +197,12 @@ export class LivingScene {
   private buildSet(pictures: THREE.Texture[]) {
     const { era } = this;
     // The clouds are costly, so they're drawn small and only now and then.
-    this.sky.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { T: this.time, sky: { value: era.sky.map((c) => new Vector3(...c)) } }, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: SKY })));
+    this.sky.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { T: this.time, sky: { value: era.sky.map((c) => new Vector3(...c)) }, S: { value: new Vector3(...(era.sun ?? [1, 1, 1])) } }, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: SKY })));
     const sky = this.flat(260, 120, "uniform sampler2D m; varying vec2 v; void main(){ gl_FragColor=vec4(texture2D(m,v).rgb,1.); }", 0, { transparent: false }, { m: { value: this.skyTarget.texture } });
     sky.position.set(0, 6, -75);
     const layer = (map: THREE.Texture, distance: number, order: number, warp = "", colour = "") => {
       const w = (PICTURE.width * distance) / PICTURE.distance, h = w / PICTURE.aspect;
-      const mesh = this.flat(w * 1.3, h * 1.3, layerFragment(warp, colour), order, {}, { m: { value: map }, W: this.wind, G: this.lit });
+      const mesh = this.flat(w * 1.3, h * 1.3, layerFragment(warp, colour, order < 5), order, {}, { m: { value: map }, W: this.wind, G: this.lit });
       mesh.position.set(0, PICTURE.height - h * 0.15, PICTURE.distance - distance);
     };
     era.layers.forEach((l, i) => layer(pictures[i], l.distance, l.order, l.warp, l.colour));
@@ -209,7 +211,7 @@ export class LivingScene {
     haze(-13, era.haze.far, era.haze.colour, 1.5);
     haze(-6, era.haze.near, era.haze.colour, 2.5);
     haze(-1.6, 0.05, era.haze.colour, 5.4);
-    this.flat(44, 26, RAYS, 5.5, { blending: THREE.AdditiveBlending }).position.set(0, 3.5, -2.5);
+    this.flat(44, 26, RAYS, 5.5, { blending: THREE.AdditiveBlending }, { S: { value: new Vector3(...(era.sun ?? [1, 1, 1])) } }).position.set(0, 3.5, -2.5);
     // The station clock runs too.
     const clock = [0.3, 0.42].map((l, i) => {
       const hand = new THREE.Mesh(new THREE.PlaneGeometry(i ? 0.035 : 0.055, l), new THREE.MeshBasicMaterial({ color: "#1d1512", transparent: true, depthWrite: false }));
@@ -276,7 +278,7 @@ export class LivingScene {
   }
 
   private buildCreature(gltf: GLTF, spec: Creature) {
-    const original = gltf.scene, box = new THREE.Box3().setFromObject(original), size = box.getSize(new Vector3()), k = spec.height / size.y;
+    const folder = this.options.era, original = gltf.scene, box = new THREE.Box3().setFromObject(original), size = box.getSize(new Vector3()), k = spec.height / size.y;
     original.scale.multiplyScalar(k);
     original.position.set((-(box.min.x + box.max.x) / 2) * k, -box.min.y * k, (-(box.min.z + box.max.z) / 2) * k);
     spec.at.forEach(([x, y, z, turn], i) => {
@@ -291,18 +293,19 @@ export class LivingScene {
         mesh.renderOrder = spec.order;
         mesh.frustumCulled = false;
         const material = (mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone());
+        if (spec.glow) { material.emissiveMap = material.map; material.emissive = new Color("#fff"); material.emissiveIntensity = spec.glow; }
         const phase = (i * 2.7).toFixed(1);
         // It breathes, looks about and shifts its weight: `ahead` is how far forward a point is, `up` how high.
         material.onBeforeCompile = (s) => {
           Object.assign(s.uniforms, { T: this.time, C: middle, A: front });
           s.vertexShader = s.vertexShader.replace("void main() {", "uniform float T; uniform vec3 C,A;\nvoid main() {").replace("#include <project_vertex>",
-            `vec4 spot=modelMatrix*vec4(transformed,1.); { float t=T+${phase}, up=spot.y-C.y, ahead=dot(spot.xyz-C,A), side=dot(spot.xyz-C,vec3(A.z,0.,-A.x)); ${spec.move} }
+            `vec4 spot=modelMatrix*vec4(transformed,1.); { float t=T+${phase}, up=spot.y-C.y, H=${spec.height.toFixed(3)}, ahead=dot(spot.xyz-C,A), side=dot(spot.xyz-C,vec3(A.z,0.,-A.x)); ${spec.move} }
              vec4 mvPosition=viewMatrix*spot; gl_Position=projectionMatrix*mvPosition;`);
         };
-        material.customProgramCacheKey = () => `${spec.file}${i}`;
+        material.customProgramCacheKey = () => `${folder}${spec.file}${i}`;
       });
       this.scene.add(group);
-      this.creatures.push({ group, spec, middle, front });
+      this.creatures.push({ group, spec, middle, front, index: i });
       if (spec.shadow) {
         const blob = this.flat(spec.shadow, spec.shadow * 0.42, "varying vec2 v; void main(){ float d=length(v-.5)*2.; gl_FragColor=vec4(.12,.07,.05,.55*pow(max(0.,1.-d),1.3)); }", spec.order - 0.1);
         blob.rotation.x = -Math.PI / 2;
@@ -315,10 +318,9 @@ export class LivingScene {
     const { scene, era } = this, soft = makeSoft(), puff = makePuff();
     this.bits = {
       motes: new FlyingBits(scene, 110, soft, true, 12), dust: new FlyingBits(scene, 190, puff, false, 9.2), sparks: new FlyingBits(scene, 280, soft, true, 13),
-      steam: new FlyingBits(scene, 50, puff, false, 11), lights: new Glare(scene, soft),
+      steam: new FlyingBits(scene, 50, puff, false, 11), lights: new Glare(scene, soft, era.lamp ?? [1.35, 0.82, 0.38]),
     };
-    if (era.volcano) this.bits.smoke = new FlyingBits(scene, 90, puff, false, 1.3);
-    if (era.fountain) this.bits.water = new FlyingBits(scene, 120, soft, true, 7.6);
+    this.air = era.air.map((a) => ({ bits: new FlyingBits(scene, a.count, a.glow ? soft : puff, !!a.glow, a.order), place: a.place }));
     const bright = (r: number, g: number, b: number) => new THREE.MeshBasicMaterial({ color: new Color(r, g, b), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.rings = [0, 1, 2].map((i) => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1.42 + i * 0.14, 0.016, 6, 120), bright(3.2, 1.9, 0.75));
@@ -563,28 +565,9 @@ export class LivingScene {
       const ph = (t * 0.8 + r(0)) % 1;
       set((i % 2 ? 1 : -1) * (0.62 + ph * (0.35 + 0.9 * spin)), 3 + ph * (0.7 + 0.7 * spin), 1.05, 0.1 + 0.42 * ph, 1.2, 1.08, 0.95, s.away ? 0 : (0.05 + spin * 0.42 + land * 0.45) * Math.sin(Math.min(1, ph * 1.6) * 3.14), i);
     });
-    if (era.volcano) {
-      const [cx, cy, cz] = era.volcano;
-      bits.smoke!.each((i, r, set) => {
-        if (i < 62) { // the plume leans with the wind and cools as it climbs
-          const ph = (t / 26 + i / 62) % 1, hot = Math.exp(-ph * 11), l = 0.5 + 0.32 * ph + 0.12 * r(2);
-          set(cx + 13 * Math.pow(ph, 1.35) + (0.35 + 2.2 * ph) * (r(0) - 0.5) * 2, cy + 7.2 * Math.pow(ph, 0.8) + (0.2 + 1.5 * ph) * (r(1) - 0.5) * 2, cz + 0.2, 0.75 + 2.7 * ph,
-            l + hot * 1.3, l * 0.92 + hot * 0.42, l * 0.88 + hot * 0.05, 0.62 * smooth(0, 0.03, ph) * (1 - smooth(0.55, 1, ph)), r(3) * 6 + t * 0.05 * (r(0) - 0.5));
-        } else {
-          const ph = (t * (0.22 + 0.2 * r(2)) + r(0)) % 1;
-          set(cx + (r(1) - 0.5) * (0.8 + 3.6 * ph), cy + 4.4 * ph * (1.1 - ph) * (0.5 + r(3)), cz + 0.3, 0.09, 4.5, 1.7, 0.4, Math.sin(ph * 3.14));
-        }
-      });
-    }
-    if (era.fountain) {
-      const [fx, fy, fz] = era.fountain;
-      bits.water!.each((i, r, set) => {
-        const ph = (t * (0.95 + 0.2 * r(1)) + r(0)) % 1, a = (i % 8) * 0.785 + (r(2) - 0.5) * 0.12, d = 1.35 - 0.95 * ph;
-        set(fx + Math.cos(a) * d, fy + 1.5 * ph * (1.15 - ph) * 1.7, fz + Math.sin(a) * d * 0.7, 0.035 + 0.03 * r(3), 0.9, 1.05, 1.15, 0.55);
-      });
-    }
+    for (const a of this.air) a.bits.each(a.place(t));
     for (const c of this.creatures) if (c.spec.fly) {
-      const [x, y, z, turn] = c.spec.fly(t, this.creatures.indexOf(c));
+      const [x, y, z, turn] = c.spec.fly(t, c.index);
       c.group.position.set(x, y, z);
       c.group.rotation.y = turn;
       c.middle.value.copy(c.group.position);

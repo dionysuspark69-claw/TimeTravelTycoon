@@ -60,7 +60,7 @@ describe.each(Object.entries(ERAS))("living %s", (name, era) => {
 
   it("has every picture, person and animal it asks for", () => {
     for (const layer of era.layers) expect(existsSync(`${root}${name}/${layer.file}`), layer.file).toBe(true);
-    for (const creature of era.creatures) expect(existsSync(`${root}${name}/${creature.file}.glb`), creature.file).toBe(true);
+    for (const creature of era.creatures) expect(existsSync(`${root}${creature.shared ? "shared" : name}/${creature.file}.glb`), creature.file).toBe(true);
     for (const person of era.people) expect(existsSync(`${root}people/${person.model}.glb`), person.model).toBe(true);
   });
 

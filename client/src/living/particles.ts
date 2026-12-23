@@ -23,7 +23,7 @@ export const makePuff = () => draw(128, (g) => {
   }
 });
 
-type Set = (x: number, y: number, z: number, size: number, r: number, g: number, b: number, alpha: number, turn?: number, squash?: number) => void;
+export type Put = (x: number, y: number, z: number, size: number, r: number, g: number, b: number, alpha: number, turn?: number, squash?: number) => void;
 
 /** A cloud of flat specks that always face the camera, drawn in one go. */
 export class FlyingBits {
@@ -48,10 +48,10 @@ export class FlyingBits {
     mesh.renderOrder = order;
     scene.add(mesh);
   }
-  each(update: (i: number, chance: (k: number) => number, set: Set) => void) {
+  each(update: (i: number, chance: (k: number) => number, set: Put) => void) {
     let i = 0;
     const chance = (k: number) => this.chance[i * 4 + k];
-    const set: Set = (x, y, z, size, r, g, b, alpha, turn = 0, squash = 1) => {
+    const set: Put = (x, y, z, size, r, g, b, alpha, turn = 0, squash = 1) => {
       this.spot.setXYZW(i, x, y, z, alpha > 0.002 ? size : 0);
       this.tint.setXYZW(i, r, g, b, alpha);
       this.turn.setXY(i, turn, squash);
@@ -64,6 +64,7 @@ export class FlyingBits {
 /** The warm glow around lamps, the machine and its door. */
 export class Glare {
   private bits: FlyingBits;
-  constructor(scene: THREE.Scene, map: THREE.Texture) { this.bits = new FlyingBits(scene, 7, map, true, 10); }
-  set(lights: number[][]) { this.bits.each((i, _, set) => { const [x, y, z, size, a] = lights[i]; set(x, y, z, size, 1.35, 0.82, 0.38, a); }); }
+  constructor(scene: THREE.Scene, map: THREE.Texture, private lamp: number[]) { this.bits = new FlyingBits(scene, 7, map, true, 10); }
+  /** The first two are the station lamps. */
+  set(lights: number[][]) { this.bits.each((i, _, set) => { const [x, y, z, size, a] = lights[i], [r, g, b] = i < 2 ? this.lamp : [1.35, 0.82, 0.38]; set(x, y, z, size, r, g, b, a); }); }
 }
