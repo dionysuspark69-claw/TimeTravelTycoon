@@ -294,7 +294,7 @@ const cyberpunk: LivingEra = {
   ],
   creatures: [
     { // flying cars, some near and some far, both ways
-      file: "car1", height: 0.72, order: 2.6, glow: 0.55, at: [[0, 6, -4, 0], [0, 7, -9, 0]], move: "spot.y+=.05*sin(t*2.+side);",
+      file: "car1", height: 0.72, order: 2.6, glow: 0.3, at: [[0, 6, -4, 0], [0, 7, -9, 0]], move: "spot.y+=.05*sin(t*2.+side);",
       fly: (t, i) => [passing(t + i * 9, 5.5 - i * 1.5, 3 + i * 2, 17), 5.9 + i * 1.3 + 0.15 * Math.sin(t * 1.3 + i), -3.5 - i * 4, 0],
     },
     {
