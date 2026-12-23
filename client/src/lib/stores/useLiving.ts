@@ -4,7 +4,7 @@ import { useSettings } from "./useSettings";
 
 const SLOW_KEY = "chronotransit-living-slow";
 const RETRY_MS = 7 * 24 * 3600 * 1000;
-const LIVING_ERAS = ["dinosaur", "egypt", "rome"];
+const LIVING_ERAS = ["dinosaur", "egypt", "rome", "medieval", "viking", "renaissance", "industrial", "wildwest", "cyberpunk"];
 
 function deviceCanRun(): boolean {
   try {
